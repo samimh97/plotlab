@@ -259,3 +259,11 @@ td.has-note::after { content: ''; position: absolute; top: 0; right: 0; border-t
 .sym-tabs .sym-tab { font-size: 11px; padding: 2px 6px; border: 1px solid #c9d2df; border-bottom: none; background: #eef2f8; min-width: 0; }
 .sym-tabs .sym-tab.on { background: #fff; font-weight: bold; }
 .sym-pane { max-height: 120px; overflow-y: auto; }
+
+/* matrix books (matrix.js): no label rows, numbered headers */
+.ws-wrap.is-matrix tr.lbl { display: none; }
+.ws-wrap.is-matrix th.ch { color: #2b4a7a; }
+
+/* dark interface theme (annot.js): invert the chrome, keep graph pages and images true-colour */
+body.dark-ui { filter: invert(0.9) hue-rotate(180deg); background: #fff; }
+body.dark-ui .page, body.dark-ui .mx-img canvas, body.dark-ui img, body.dark-ui input[type="color"] { filter: invert(1) hue-rotate(180deg); }

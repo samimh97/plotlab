@@ -36,6 +36,7 @@
 
   /** Z matrix for a series: from s.matrix (columns as a virtual matrix) or from X, Y, Z columns. */
   function matrixOf(s, d) {
+    if (s.matBook && App.matrixData) { const m = App.matrixData(App.book(s.matBook), s.matSheet); if (m) return m; }
     if (s.matrix && s.matrix.length) {
       const cols = s.matrix.map((id) => App.colById(id)).filter(Boolean);
       const vals = s.matrix.map((id) => App.num(id));

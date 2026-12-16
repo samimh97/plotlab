@@ -302,7 +302,7 @@
     const act = App.activeItem();
     const file = { label: 'File', items: [
       { label: 'New Project', icon: 'newproj', cmd: () => App.confirm('New Project', 'Start a new project? Unsaved changes will be lost.', () => newProject()) },
-      { label: 'New', sub: [{ label: 'Workbook', icon: 'book', cmd: Items.newBook }, { label: 'Graph', icon: 'graph', cmd: Items.newGraph }] },
+      { label: 'New', sub: [{ label: 'Workbook', icon: 'book', cmd: Items.newBook }, { label: 'Matrix…', icon: 'book', cmd: () => App.newMatrixDialog() }, { label: 'Graph', icon: 'graph', cmd: Items.newGraph }] },
       { label: 'Open...', icon: 'open', key: 'Ctrl+O', cmd: Files.open },
       { label: 'Save Project', icon: 'save', key: 'Ctrl+S', cmd: Files.save }, { label: 'Save Project As...', cmd: Files.saveAs }, '-',
       { label: 'Import', sub: [{ label: 'Single ASCII / CSV...', icon: 'import', key: 'Ctrl+K', cmd: Files.import }, { label: 'Multiple ASCII (one sheet per file)...', cmd: () => App.Excel.multiAsciiDialog() },

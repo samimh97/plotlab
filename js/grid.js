@@ -25,7 +25,7 @@
     let marked = [];
 
     const ncols = () => book.columns.length;
-    const nrows = () => Math.max(App.lastFilled(book) + 11, 32, App.rowCount(book));
+    const nrows = () => (book.matrix ? Math.max(1, +book.matrix.rows || 1) : Math.max(App.lastFilled(book) + 11, 32, App.rowCount(book)));
 
     function render() {
       App.normalizeRows(book, nrows());
@@ -35,7 +35,8 @@
       let h = `<table class="ws" style="width:${totalW}px"><colgroup><col style="width:76px">`;
       cols.forEach((c) => { h += `<col style="width:${c.width || 84}px">`; });
       h += '</colgroup><thead><tr><th class="corner" title="Select all"></th>';
-      cols.forEach((c, i) => { h += `<th class="ch role-${c.role}" data-c="${i}">${App.colLetter(i)}(${App.ROLE_TAG[c.role] || c.role})<i class="rs"></i></th>`; });
+      wrap.classList.toggle('is-matrix', !!book.matrix);
+      cols.forEach((c, i) => { h += `<th class="ch role-${book.matrix ? 'Y' : c.role}" data-c="${i}">${book.matrix ? ((App.matrixHeader && App.matrixHeader(book, 'col', i)) || i + 1) : `${App.colLetter(i)}(${App.ROLE_TAG[c.role] || c.role})`}<i class="rs"></i></th>`; });
       h += '</tr></thead><tbody>';
       LABELS.forEach((L) => {
         h += `<tr class="lbl"><th class="rh lh" data-r="${L.r}">${L.name}</th>`;
@@ -46,7 +47,7 @@
       const maskSets = cols.map((c) => (c.mask && c.mask.length ? new Set(c.mask) : null));
       const hook = App.cellHook ? App.cellHook(book, cols) : null;
       for (let r = 0; r < rows; r++) {
-        let tr = `<tr><th class="rh" data-r="${r}">${r + 1}</th>`;
+        let tr = `<tr><th class="rh" data-r="${r}">${book.matrix ? ((App.matrixHeader && App.matrixHeader(book, 'row', r)) || r + 1) : r + 1}</th>`;
         for (let i = 0; i < cols.length; i++) {
           const v = cols[i].cells[r];
           const bad = v !== '' && cols[i].role !== 'Label' && Number.isNaN(App.toNum(v));

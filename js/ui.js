@@ -240,7 +240,7 @@
     $('#peList').innerHTML = `<table class="pe-table"><thead><tr><th>Name</th><th>Type</th><th>View</th><th>Size</th></tr></thead><tbody>${items.map((it) => {
       const size = it.kind === 'book' ? `${it.columns.length}×${App.lastFilled(it) + 1}` : `${it.series.length} plot${it.series.length === 1 ? '' : 's'}`;
       return `<tr data-id="${it.id}" class="${it.id === App.state.active ? 'act ' : ''}${it.id === peSel ? 'sel' : ''}${view(it.id) === 'Hidden' ? ' hid' : ''}">
-        <td>${App.ICONS[it.kind]}<span>${esc(it.name)}</span></td><td>${it.kind === 'book' ? 'Workbook' : 'Graph'}</td><td>${view(it.id)}</td><td>${size}</td></tr>`;
+        <td>${App.ICONS[it.kind]}<span>${esc(it.name)}</span></td><td>${it.kind === 'book' ? (it.matrix ? 'Matrix' : 'Workbook') : 'Graph'}</td><td>${view(it.id)}</td><td>${size}</td></tr>`;
     }).join('')}</tbody></table>`;
   }
   function bindExplorer() {
