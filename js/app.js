@@ -72,8 +72,10 @@
     let ys = sel.ys;
     if (type === 'pie') ys = ys.slice(0, 1);
     const gr = target && target !== 'new' ? target : App.makeGraph();
+    const layer = App.Layers ? App.Layers.active(gr) : 0;
     const added = ys.map((y, i) => {
       const s = App.newSeries(gr, type, y);
+      if (layer) s.layer = layer;
       gr.series.push(s);
       if (!s.x && sel.xSel) s.x = sel.xSel;
       if (sel.rows) s.rows = sel.rows.slice();
@@ -237,7 +239,7 @@
   /* ---------------- graph & tools ---------------- */
   const Graph = {
     cur() { const g = App.activeGraph(); if (!g) throw new Error('Activate a graph window first'); return g; },
-    rescale() { const gr = Graph.cur(); ['xMin', 'xMax', 'yMin', 'yMax', 'y2Min', 'y2Max'].forEach((k) => { gr.g[k] = ''; }); App.changed('graph', gr.id); },
+    rescale() { const gr = Graph.cur(); for (let k = 0; k < App.Layers.count(gr); k++) { const t = App.layerAxTarget(gr, k); ['xMin', 'xMax', 'yMin', 'yMax', 'y2Min', 'y2Max'].forEach((f) => { t[f] = ''; }); } App.changed('graph', gr.id); },
     legend() { const gr = Graph.cur(); gr.g.legend = !gr.g.legend; App.changed('graph', gr.id); },
     details(node, tab, axis) { App.plotDetails(Graph.cur().id, { node, tab, axis }); },
     addPlot(kind) {
@@ -278,8 +280,21 @@
       { label: 'Histogram', icon: 'histogram', cmd: () => fn('histogram') }, { label: 'Box Chart', icon: 'box', cmd: () => fn('box') },
       { label: 'Violin Plot', icon: 'violin', cmd: () => fn('violin') }] }
   ];
+  const sp = (t) => () => App.plotSpecial(t);
+  const specialMenus = () => [
+    { label: 'Line & Symbol (more)', sub: [{ label: 'Line + Error Band', cmd: sp('errband') }, { label: 'Stacked Lines', cmd: sp('stackline') }, { label: 'Stem', cmd: sp('stem') },
+      { label: 'Bubble', cmd: sp('bubble') }, { label: 'Color-mapped Scatter', cmd: sp('colormap') }, { label: 'Bubble + Color Mapped', cmd: sp('bubble') }] },
+    { label: 'Column / Bar (more)', sub: [{ label: '100% Stacked Column', cmd: () => { const gr = App.plot('bar', 'new'); gr.g.barMode = 'stack'; gr.g.barNorm = 'percent'; App.changed('graph', gr.id); } },
+      { label: 'Grouped Column', cmd: () => { const gr = App.plot('bar', 'new'); gr.g.barMode = 'group'; App.changed('graph', gr.id); } },
+      { label: 'Pareto Chart', cmd: sp('pareto') }, { label: 'Funnel', cmd: sp('funnel') }] },
+    { label: 'Contour / Heatmap', sub: [{ label: 'Contour – Color Fill', cmd: sp('contour') }, { label: 'Contour – Black Lines', cmd: sp('contourLines') }, { label: 'Heatmap', cmd: sp('heatmap') }] },
+    { label: '3D', sub: [{ label: '3D Scatter', cmd: sp('scatter3d') }, { label: '3D Line', cmd: sp('line3d') }, { label: '3D Colormap Surface', cmd: sp('surface3d') }, { label: '3D Wire Frame', cmd: sp('wire3d') }] },
+    { label: 'Specialized', sub: [{ label: 'Polar', cmd: sp('polar') }, { label: 'Radar / Spider', cmd: sp('radar') }, { label: 'Wind Rose', cmd: sp('windrose') }, { label: 'Ternary', cmd: sp('ternary') }, '-',
+      { label: 'Waterfall (offset curves)', cmd: sp('waterfall') }, { label: '2D Histogram', cmd: sp('hist2d') }, { label: '2D Kernel Density', cmd: sp('density2d') }] },
+    { label: 'Stock', sub: [{ label: 'Candlestick', cmd: sp('candlestick') }, { label: 'OHLC Bar', cmd: sp('ohlc') }] }
+  ].concat(App.EXTRA_PLOT_MENUS || []);
 
-  const roleMenu = () => [['X', 'X'], ['Y', 'Y'], ['Yerr', 'Y Error'], ['Xerr', 'X Error'], ['Label', 'Label'], ['Disregard', 'Disregard']].map(([r, l]) => ({ label: l, cmd: () => Col.setAs(r) }));
+  const roleMenu = () => [['X', 'X'], ['Y', 'Y'], ['Z', 'Z'], ['Yerr', 'Y Error'], ['Xerr', 'X Error'], ['Label', 'Label'], ['Disregard', 'Disregard']].map(([r, l]) => ({ label: l, cmd: () => Col.setAs(r) }));
   const isBook = () => { const a = App.activeItem(); return !!a && a.kind === 'book'; };
   const noGraph = () => !App.activeGraph();
 
@@ -290,8 +305,10 @@
       { label: 'New', sub: [{ label: 'Workbook', icon: 'book', cmd: Items.newBook }, { label: 'Graph', icon: 'graph', cmd: Items.newGraph }] },
       { label: 'Open...', icon: 'open', key: 'Ctrl+O', cmd: Files.open },
       { label: 'Save Project', icon: 'save', key: 'Ctrl+S', cmd: Files.save }, { label: 'Save Project As...', cmd: Files.saveAs }, '-',
-      { label: 'Import', sub: [{ label: 'Single ASCII / CSV...', icon: 'import', key: 'Ctrl+K', cmd: Files.import }, { label: 'Load Example Data', cmd: loadExample }] },
+      { label: 'Import', sub: [{ label: 'Single ASCII / CSV...', icon: 'import', key: 'Ctrl+K', cmd: Files.import }, { label: 'Multiple ASCII (one sheet per file)...', cmd: () => App.Excel.multiAsciiDialog() },
+        { label: 'Excel (XLSX, XLS, ODS)...', cmd: () => App.Excel.importDialog() }, '-', { label: 'Load Example Data', cmd: loadExample }] },
       { label: 'Export', sub: [{ label: 'Worksheet as CSV...', icon: 'export', cmd: Files.exportCSV, disabled: () => !App.activeBook() },
+        { label: 'Workbook as Excel (XLSX)...', cmd: () => App.Excel.exportBook().catch((e) => App.toast(e.message, true)), disabled: () => !App.activeBook() },
         { label: 'Graph as PNG...', icon: 'image', cmd: () => Files.exportGraph('png'), disabled: () => !App.state.graphs.length },
         { label: 'Graph as SVG...', icon: 'image', cmd: () => Files.exportGraph('svg'), disabled: () => !App.state.graphs.length },
         { label: 'Graph as JPEG...', icon: 'image', cmd: () => Files.exportGraph('jpeg'), disabled: () => !App.state.graphs.length }] }
@@ -315,10 +332,20 @@
       { label: 'Toolbars', sub: [{ label: 'Tools', checked: () => App.UI.isShown('tools'), cmd: () => App.UI.toggle('tools') },
                                  { label: '2D Graphs', checked: () => App.UI.isShown('plot2d'), cmd: () => App.UI.toggle('plot2d') }] }
     ] };
-    const plot = { label: 'Plot', items: plotTypes((k) => App.plot(k, 'new')) };
+    const multi = (kind) => () => App.plotMulti(kind, 'linesymbol');
+    const tplSub = (fn) => () => { const n = App.Templates.names(); return n.length ? n.map((t) => ({ label: t, cmd: () => fn(t) })) : [{ label: '(no templates saved)', disabled: true }]; };
+    const plot = { label: 'Plot', items: plotTypes((k) => App.plot(k, 'new')).concat(specialMenus(), ['-',
+      { label: 'Multi-Panel / Multi-Axis', icon: 'layers', sub: [
+        { label: 'Double-Y (2 axes)', cmd: () => App.plot('doubley', 'new') }, { label: 'Multiple Y Axes (up to 4)', cmd: multi('multiy') }, '-',
+        { label: 'Stack (shared X)', cmd: multi('stack') }, { label: '2 Panel Vertical', cmd: multi('v2') }, { label: '2 Panel Horizontal', cmd: multi('h2') },
+        { label: '4 Panel (2 × 2)', cmd: multi('grid4') }, { label: '6 Panel (2 × 3)', cmd: multi('grid6') }, { label: '9 Panel (3 × 3)', cmd: multi('grid9') }] },
+      { label: 'Plot with Template', sub: tplSub((t) => App.plotWithTemplate(t)) }]) };
     const column = { label: 'Column', items: [
       { label: 'Set As', sub: roleMenu() }, '-',
       { label: 'Set Column Values...', icon: 'formula', key: 'Ctrl+Q', cmd: Col.setValues },
+      { label: 'Recalculate', sub: [{ label: 'Auto (update when data change)', cmd: () => App.Recalc.set('auto') }, { label: 'Manual', cmd: () => App.Recalc.set('manual') }, { label: 'Recalculate Now', key: '', cmd: () => App.Recalc.now() }] },
+      { label: 'Add New Columns...', cmd: () => App.WS.addColumnsDialog() }, { label: 'Swap Columns', cmd: () => App.WS.swap() },
+      { label: 'Sort Columns by Long Name', sub: [{ label: 'Ascending', cmd: () => App.WS.sortColumns(1) }, { label: 'Descending', cmd: () => App.WS.sortColumns(-1) }] },
       { label: 'Fill Column With', sub: [{ label: 'Row Numbers', cmd: () => Col.fill('row') }, { label: 'Uniform Random Numbers', cmd: () => Col.fill('uniform') }, { label: 'Normal Random Numbers', cmd: () => Col.fill('normal') }] },
       { label: 'Normalize (max = 1)', cmd: Col.normalize }, '-',
       { label: 'Add New Columns...', icon: 'addcol', cmd: () => App.ask('Add New Columns', 'Number of columns', '1', (v) => Col.add(Math.max(1, Math.min(100, +v || 1)))) },
@@ -331,6 +358,12 @@
       { label: 'Sort Worksheet', sub: [{ label: 'Ascending (by selected column)', cmd: () => Col.sortBy(1) }, { label: 'Descending (by selected column)', cmd: () => Col.sortBy(-1) }] },
       { label: 'Add Rows...', cmd: () => App.ask('Add Rows', 'Number of rows', '10', (v) => Rows.add(Math.max(1, Math.min(100000, +v || 10)))) },
       { label: 'Insert Rows', cmd: Rows.insert }, { label: 'Delete Rows', cmd: Rows.remove }, '-',
+      { label: 'Add New Sheet', cmd: () => App.Sheets.add(curBook()) }, { label: 'Duplicate Sheet', cmd: () => { const b = curBook(); App.Sheets.duplicate(b, b.activeSheet); } },
+      { label: 'Rename Sheet...', cmd: () => { const b = curBook(); App.ask('Rename Worksheet', 'Sheet name', b.sheet, (v) => App.Sheets.rename(b, b.activeSheet, v)); } },
+      { label: 'Delete Sheet', cmd: () => { const b = curBook(); App.Sheets.remove(b, b.activeSheet); } }, '-',
+      { label: 'Transpose', cmd: () => App.WS.transpose() }, { label: 'Stack Columns', cmd: () => App.WS.stack() }, { label: 'Unstack Columns...', cmd: () => App.WS.unstackDialog() },
+      { label: 'Split Worksheet...', cmd: () => App.WS.splitDialog() }, { label: 'Reduce Rows...', cmd: () => App.WS.reduceDialog() },
+      { label: 'Remove Duplicate Rows', cmd: () => App.WS.removeDuplicates() }, { label: 'Worksheet Query (extract rows)...', cmd: () => App.WS.queryDialog() }, '-',
       { label: 'Clear Worksheet', cmd: () => App.confirm('Clear Worksheet', 'Clear all data in this worksheet?', () => { const b = curBook(); b.columns.forEach((c) => { c.cells = c.cells.map(() => ''); }); App.changed('book', b.id); }) },
       { label: 'Import CSV into new workbook...', icon: 'import', cmd: Files.import }, { label: 'Export as CSV...', icon: 'export', cmd: Files.exportCSV }
     ] };
@@ -338,7 +371,22 @@
       { label: 'Add Plot to Layer', sub: plotTypes(Graph.addPlot)[0].sub.concat(['-'], plotTypes(Graph.addPlot)[1].sub.slice(0, 4), ['-'], plotTypes(Graph.addPlot)[3].sub) },
       { label: 'Rescale to Show All', icon: 'rescale', key: 'Ctrl+R', cmd: Graph.rescale },
       { label: 'New Legend', icon: 'legend', checked: () => !!(App.activeGraph() && App.activeGraph().g.legend), cmd: Graph.legend },
+      { label: 'Legend Properties...', cmd: () => App.legendDialog() },
       { label: 'Add Text', icon: 'text', cmd: () => App.setTool('text') }, { label: 'Remove All Text Labels', cmd: Graph.clearNotes }, '-',
+      { label: 'Increase Font Size', icon: 'fontUp', key: 'Ctrl+]', cmd: () => App.formatText({ grow: 2 }) },
+      { label: 'Decrease Font Size', icon: 'fontDown', key: 'Ctrl+[', cmd: () => App.formatText({ grow: -2 }) }, '-',
+      { label: 'Add Inset Layer', icon: 'layers', cmd: () => App.Layers.addInset(Graph.cur()) },
+      { label: 'Arrange Layers...', cmd: () => App.arrangeDialog(Graph.cur()) },
+      { label: 'Layer Properties...', cmd: () => { const gr = Graph.cur(); App.plotDetails(gr.id, { node: 'layer', k: App.Layers.active(gr), tab: 'Size' }); } },
+      { label: 'Delete Active Layer', cmd: () => { const gr = Graph.cur(); App.Layers.remove(gr, App.Layers.active(gr)); } }, '-',
+      { label: 'Add Reference Line', icon: 'refline', sub: [{ label: 'Vertical (at X = …)', cmd: () => App.refLineDialog(Graph.cur().id, 'x') }, { label: 'Horizontal (at Y = …)', cmd: () => App.refLineDialog(Graph.cur().id, 'y') }] },
+      { label: 'Drawing', sub: [
+        { label: 'Line', icon: 'drawLine', cmd: () => App.setTool('line') }, { label: 'Arrow', icon: 'drawArrow', cmd: () => App.setTool('arrow') },
+        { label: 'Rectangle', icon: 'drawRect', cmd: () => App.setTool('rect') }, { label: 'Ellipse', icon: 'drawEllipse', cmd: () => App.setTool('ellipse') },
+        { label: 'Freehand', icon: 'drawFree', cmd: () => App.setTool('freehand') }, '-',
+        { label: 'Remove All Drawings', cmd: () => { const gr = Graph.cur(); gr.g.shapes = []; gr.g.arrows = []; gr.g.refLines = []; App.changed('graph', gr.id); } }] }, '-',
+      { label: 'Save as Template...', cmd: () => App.saveTemplateDialog(Graph.cur()) },
+      { label: 'Apply Template', sub: tplSub((t) => { const gr = Graph.cur(); App.Templates.apply(gr, t, false); }) }, '-',
       { label: 'Duplicate Graph', cmd: () => Items.duplicate() }
     ] };
     const format = { label: 'Format', items: [
@@ -347,7 +395,12 @@
       { label: 'Plot Properties...', icon: 'details', cmd: () => { const gr = Graph.cur(); App.plotDetails(gr.id, gr.series[0] ? { sid: gr.series[0].id } : {}); } },
       { label: 'Axes', sub: [{ label: 'X Axis...', cmd: () => Graph.details('layer', 'Scale', 'x') }, { label: 'Y Axis...', cmd: () => Graph.details('layer', 'Scale', 'y') }, { label: 'Right Y Axis...', cmd: () => Graph.details('layer', 'Scale', 'y2') }] },
       { label: 'Axis Titles...', cmd: () => Graph.details('layer', 'Title') },
-      { label: 'Theme / Fonts...', cmd: () => Graph.details('page', 'Display') }
+      { label: 'Tick Labels', sub: () => { const gr = Graph.cur(), k = App.Layers.active(gr); const t = (which, kind) => () => App.tickLabelDialog({ gid: gr.id, kind, k, which, axId: App.axisIdOf(k, which) });
+        return [{ label: 'Bottom X...', cmd: t('x', 'xTicks') }, { label: 'Left Y...', cmd: t('y', 'yTicks') }, { label: 'Right Y...', cmd: t('y2', 'y2Ticks') }].concat(k === 0 ? [{ label: '3rd Y (right)...', cmd: t('y3', 'y2Ticks') }, { label: '4th Y (left)...', cmd: t('y4', 'y2Ticks') }] : []); } },
+      { label: 'Theme / Fonts...', cmd: () => Graph.details('page', 'Display') }, '-',
+      { label: 'Text Properties...', icon: 'textEdit', cmd: () => { if (App.selection && App.activeGraph() && App.selection.gid === App.activeGraph().id) App.textDialog(App.selection); else App.toast('Click a text object on the graph first'); } },
+      { label: 'Bold', key: 'Ctrl+B', cmd: () => App.formatText({ bold: 'toggle' }) }, { label: 'Italic', key: 'Ctrl+I', cmd: () => App.formatText({ italic: 'toggle' }) },
+      { label: 'Delete Selected Text', icon: 'trash', key: 'Del', cmd: () => { if (!App.deleteSelectedText()) App.toast('Click a text object on the graph first'); } }
     ] };
     const analysis = { label: 'Analysis', items: [
       { label: 'Mathematics', sub: [{ label: 'Differentiate', cmd: () => App.analysisDialog('differentiate') }, { label: 'Integrate', cmd: () => App.analysisDialog('integrate') },
@@ -363,6 +416,7 @@
     const statistics = { label: 'Statistics', items: [
       { label: 'Descriptive Statistics', sub: [
         { label: 'Statistics on Columns', icon: 'stats', cmd: Col.stats, disabled: () => !App.activeBook() },
+        { label: 'Statistics on Rows', cmd: () => App.WS.rowStats(), disabled: () => !App.activeBook() },
         { label: 'Correlation Coefficient', cmd: () => { const b = curBook(); const s = App.grids[b.id] && App.grids[b.id].selection(); App.correlationDialog(b, s && !s.single ? s.cols : null); } },
         { label: 'Histogram (plot)', icon: 'histogram', cmd: () => App.plot('histogram', 'new') }] }
     ] };
@@ -371,8 +425,18 @@
       ...App.items().map((it, i) => ({ label: `${i + 1} ${it.name}${App.Win.isOpen(it.id) ? '' : ' (hidden)'}`, checked: () => App.state.active === it.id, cmd: () => App.Win.open(it.id) }))
     ] };
     const help = { label: 'Help', items: [{ label: 'Keyboard Shortcuts', key: 'F1', cmd: showHelp }, { label: 'About PlotLab', cmd: about }] };
-    if (act && act.kind === 'graph') return [file, edit, view, graph, format, analysis, statistics, win, help];
-    return [file, edit, view, plot, column, worksheet, analysis, statistics, win, help];
+    const maskSub = [{ label: 'Mask Selected Cells', cmd: () => App.Mask.apply('mask') }, { label: 'Unmask Selected Cells', cmd: () => App.Mask.apply('unmask') },
+      { label: 'Swap Mask', cmd: () => App.Mask.apply('swap') }, { label: 'Unmask All (this sheet)', cmd: () => App.Mask.clearAll() }];
+    const data = act && act.kind === 'graph'
+      ? { label: 'Data', items: [{ label: 'Mask Points by X Range...', cmd: () => App.Mask.rangeDialog(Graph.cur()) },
+          { label: 'Show Masked Points', checked: () => !!(App.activeGraph() && App.activeGraph().g.showMasked !== false), cmd: () => { const gr = Graph.cur(); gr.g.showMasked = gr.g.showMasked === false; App.changed('graph', gr.id); } }] }
+      : { label: 'Data', items: [{ label: 'Import from File', sub: [{ label: 'Single ASCII / CSV...', icon: 'import', cmd: Files.import }, { label: 'Multiple ASCII...', cmd: () => App.Excel.multiAsciiDialog() }, { label: 'Excel...', cmd: () => App.Excel.importDialog() }] }, '-',
+          { label: 'Mask', sub: maskSub }, '-', { label: 'Reduce Rows...', cmd: () => App.WS.reduceDialog() }, { label: 'Remove Duplicate Rows', cmd: () => App.WS.removeDuplicates() },
+          { label: 'Worksheet Query...', cmd: () => App.WS.queryDialog() }] };
+    format.items.splice(6, 0, { label: 'Waterfall / 3D / Polar Options...', cmd: () => App.specialGraphDialog(Graph.cur()) });
+    const extra = App.extraMenus ? App.extraMenus(act) : [];
+    if (act && act.kind === 'graph') return [file, edit, view, graph, data, format, analysis, statistics].concat(extra, [win, help]);
+    return [file, edit, view, plot, column, worksheet, data, analysis, statistics].concat(extra, [win, help]);
   }
   function buildMenus() { App.renderMenubar(menuDefs()); }
 
@@ -397,7 +461,13 @@
       { icon: 'zoom', id: 'zoom', title: 'Zoom In — drag a rectangle', cmd: () => App.setTool('zoom') },
       { icon: 'pan', id: 'pan', title: 'Scroll / Pan', cmd: () => App.setTool('pan') },
       { icon: 'reader', id: 'reader', title: 'Data Reader — hover to read values', cmd: () => App.setTool('reader') },
-      { icon: 'text', id: 'text', title: 'Text Tool — click on a graph to add text', cmd: () => App.setTool('text') },
+      { icon: 'text', id: 'text', title: 'Text Tool — click on a graph to add text', cmd: () => App.setTool('text') }, '|',
+      { icon: 'drawLine', id: 'line', title: 'Line Tool — drag on a graph', cmd: () => App.setTool('line') },
+      { icon: 'drawArrow', id: 'arrow', title: 'Arrow Tool — drag on a graph', cmd: () => App.setTool('arrow') },
+      { icon: 'drawRect', id: 'rect', title: 'Rectangle Tool', cmd: () => App.setTool('rect') },
+      { icon: 'drawEllipse', id: 'ellipse', title: 'Ellipse Tool', cmd: () => App.setTool('ellipse') },
+      { icon: 'drawFree', id: 'freehand', title: 'Freehand Draw Tool', cmd: () => App.setTool('freehand') },
+      { icon: 'refline', title: 'Add Reference Line', cmd: () => App.refLineDialog(Graph.cur().id, 'y') }, '|',
       { icon: 'rescale', id: 'rescale', title: 'Rescale to Show All', cmd: Graph.rescale }
     ]);
     const types = [['line', 'Line'], ['scatter', 'Scatter'], ['linesymbol', 'Line + Symbol'], ['spline', 'Spline'], ['step', 'Step'], '|', ['bar', 'Column'], ['stackbar', 'Stacked Column'],
@@ -427,7 +497,11 @@
       <tr><td>F(x)= row</td><td>Type a formula, e.g. <code>col(A)^2</code>, to fill the column</td></tr>
       <tr><td colspan="2"><b>Graph</b></td></tr>
       <tr><td>Double-click</td><td>Plot Details (axis → axis settings, plot → plot settings)</td></tr>
-      <tr><td>Right-click</td><td>Graph context menu</td></tr><tr><td>Click a title</td><td>Edit it in place</td></tr></table>`);
+      <tr><td>Right-click</td><td>Graph context menu</td></tr>
+      <tr><td>Click text</td><td>Select title / axis title / label / legend — then use the Format toolbar</td></tr>
+      <tr><td>Double-click text</td><td>Text dialog: text, font, size, color, rotation, symbols</td></tr>
+      <tr><td>Delete</td><td>Delete the selected text object</td></tr>
+      <tr><td>Ctrl+B / Ctrl+I</td><td>Bold / italic</td></tr><tr><td>Ctrl+] / Ctrl+[</td><td>Bigger / smaller text</td></tr></table>`);
   }
   function about() { App.alert('About PlotLab', '<b>PlotLab</b> — a browser-based scientific graphing and data analysis workspace.<br>Workbooks, graphs, curve fitting, statistics and signal analysis. Runs locally in your browser; projects are saved as .plotlab.json files.'); }
 
@@ -437,7 +511,7 @@
     if (kind === 'col') {
       App.contextMenu([
         { label: 'Cut', cmd: () => { copySel(); App.grids[curBook().id].clear(); } }, { label: 'Copy', icon: 'copy', cmd: copySel }, { label: 'Paste', icon: 'paste', cmd: pasteSel }, '-',
-        { label: 'Plot', sub: plotSub }, { label: 'Set As', sub: roleMenu() }, '-',
+        { label: 'Plot', sub: plotSub.concat(['-'], specialMenus()) }, { label: 'Set As', sub: roleMenu() }, { label: 'Mask', sub: [{ label: 'Mask', cmd: () => App.Mask.apply('mask') }, { label: 'Unmask', cmd: () => App.Mask.apply('unmask') }] }, '-',
         { label: 'Set Column Values...', icon: 'formula', cmd: Col.setValues }, { label: 'Fill Column With', sub: [{ label: 'Row Numbers', cmd: () => Col.fill('row') }, { label: 'Uniform Random', cmd: () => Col.fill('uniform') }, { label: 'Normal Random', cmd: () => Col.fill('normal') }] },
         { label: 'Normalize', cmd: Col.normalize }, { label: 'Sort Worksheet', sub: [{ label: 'Ascending', cmd: () => Col.sortBy(1) }, { label: 'Descending', cmd: () => Col.sortBy(-1) }] }, '-',
         { label: 'Insert', cmd: Col.insert }, { label: 'Delete', cmd: Col.remove }, { label: 'Clear', cmd: Col.clear }, '-',
@@ -447,6 +521,7 @@
       App.contextMenu([
         { label: 'Cut', cmd: () => { copySel(); App.grids[curBook().id].clear(); } }, { label: 'Copy', icon: 'copy', cmd: copySel }, { label: 'Paste', icon: 'paste', cmd: pasteSel }, '-',
         { label: 'Plot', sub: plotSub }, '-',
+        { label: 'Mask', cmd: () => App.Mask.apply('mask') }, { label: 'Unmask', cmd: () => App.Mask.apply('unmask') }, '-',
         { label: 'Insert Rows', cmd: Rows.insert }, { label: 'Delete Rows', cmd: Rows.remove }, { label: 'Clear', cmd: () => App.grids[curBook().id].clear() }
       ], x, y);
     }
@@ -454,6 +529,8 @@
 
   App.on('graphMenu', ({ id, x, y, target }) => {
     App.Win.activate(id);
+    const hit = App.hitText(id, target);
+    if (hit) { App.selectText(hit); return App.textMenu(hit, x, y); }
     const sid = traceSeriesAt(id, target);
     App.contextMenu([
       { label: 'Plot Details...', icon: 'details', cmd: () => App.plotDetails(id, sid ? { sid } : {}) },
@@ -461,7 +538,7 @@
       sid ? { label: 'Remove Plot', cmd: () => { const gr = App.graph(id); gr.series = gr.series.filter((s) => s.id !== sid && s.fitOf !== sid); App.changed('graph', id); App.emit('objects'); } } : null,
       { label: 'Add Plot to Layer', sub: plotTypes(Graph.addPlot)[0].sub },
       { label: 'Fit', sub: [{ label: 'Linear Fit', cmd: () => Graph.quickFit('linear') }, { label: 'Gaussian Fit', cmd: () => Graph.quickFit('gaussian') }, { label: 'Nonlinear Curve Fit...', icon: 'fit', cmd: () => App.fitDialog({ sid }) }] }, '-',
-      { label: 'Rescale to Show All', icon: 'rescale', cmd: Graph.rescale }, { label: 'Legend', checked: () => App.graph(id).g.legend, cmd: Graph.legend },
+      { label: 'Rescale to Show All', icon: 'rescale', cmd: Graph.rescale }, { label: 'Legend', checked: () => App.graph(id).g.legend, cmd: Graph.legend }, { label: 'Legend Properties...', cmd: () => App.legendDialog({ gid: id, kind: 'legend' }) },
       { label: 'Add Text', icon: 'text', cmd: () => App.setTool('text') }, '-',
       { label: 'Copy Graph as Image', icon: 'image', cmd: Files.copyPage },
       { label: 'Export', sub: [{ label: 'PNG...', cmd: () => Files.exportGraph('png') }, { label: 'SVG...', cmd: () => Files.exportGraph('svg') }, { label: 'JPEG...', cmd: () => Files.exportGraph('jpeg') }] }
@@ -506,8 +583,10 @@
 
   App.on('graphDblClick', ({ id, target }) => {
     const t = target;
+    const hit = App.hitText(id, t);
+    if (hit) { App.selectText(hit); return App.textDialog(hit); }
     const near = (sel) => t.closest && t.closest(sel);
-    if (near('.legend')) return App.plotDetails(id, { node: 'page', tab: 'Legend/Title' });
+    if (near('.legend')) return App.legendDialog({ gid: id, kind: 'legend' });
     if (near('.g-xtitle')) return App.plotDetails(id, { node: 'layer', tab: 'Title', axis: 'x' });
     if (near('.g-ytitle')) return App.plotDetails(id, { node: 'layer', tab: 'Title', axis: 'y' });
     if (near('.g-y2title')) return App.plotDetails(id, { node: 'layer', tab: 'Title', axis: 'y2' });
@@ -526,13 +605,7 @@
   App.on('textTool', ({ id, x, y }) => {
     const p = App.paperCoords(id, x, y);
     if (!p) return;
-    App.ask('Add Text', 'Text (HTML like <b>, <i>, <sup> allowed)', '', (v) => {
-      if (!v.trim()) return;
-      const gr = App.graph(id);
-      gr.g.notes = gr.g.notes || [];
-      gr.g.notes.push({ id: App.newId('n'), text: v, x: Math.min(1.2, Math.max(-0.2, p.x)), y: Math.min(1.2, Math.max(-0.2, p.y)) });
-      App.changed('graph', id);
-    });
+    App.textDialog({ gid: id, kind: 'note' }, { isNew: true, x: Math.min(1.2, Math.max(-0.2, p.x)), y: Math.min(1.2, Math.max(-0.2, p.y)) });
     App.setTool('pointer');
   });
 
@@ -586,6 +659,7 @@
       if (!f) return;
       try {
         if (/\.json$/i.test(f.name)) { App.loadProject(IO.deserialize(await IO.readFile(f))); App.status('Opened ' + f.name); }
+        else if (/\.(xlsx|xls|xlsm|ods)$/i.test(f.name)) await App.Excel.importFiles([...e.dataTransfer.files]);
         else await Files.importFile(f);
       } catch (err) { App.toast('Load failed: ' + err.message, true); }
     });
@@ -609,6 +683,13 @@
       if (ctrl && (k === 'y' || (k === 'z' && e.shiftKey))) return run(doRedo);
       if (ctrl && k === 'q') return run(Col.setValues);
       if (ctrl && k === 'r' && App.activeGraph()) return run(Graph.rescale);
+      const textSel = App.activeGraph() && App.selection && App.selection.gid === App.activeGraph().id;
+      if (textSel && (e.key === 'Delete' || e.key === 'Backspace')) return run(App.deleteSelectedText);
+      if (textSel && e.key === 'Escape') return run(() => App.selectText(null));
+      if (App.activeGraph() && ctrl && k === 'b') return run(() => App.formatText({ bold: 'toggle' }));
+      if (App.activeGraph() && ctrl && k === 'i') return run(() => App.formatText({ italic: 'toggle' }));
+      if (App.activeGraph() && ctrl && (e.key === ']' || e.key === '>')) return run(() => App.formatText({ grow: 2 }));
+      if (App.activeGraph() && ctrl && (e.key === '[' || e.key === '<')) return run(() => App.formatText({ grow: -2 }));
     });
   }
 

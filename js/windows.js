@@ -31,8 +31,8 @@
     ws().appendChild(el);
     els[id] = el;
     const body = el.querySelector('.win-body');
-    if (item.kind === 'book') App.mountGrid(item, body);
-    else body.innerHTML = `<div class="page-area"><div class="page"><div class="layer-badge" title="Layer 1 — double-click the graph for Plot Details">1</div><div class="plot" id="plot-${id}"></div></div></div>`;
+    if (item.kind === 'book') { App.mountGrid(item, body); if (App.sheetTabs) App.sheetTabs(id); }
+    else body.innerHTML = `<div class="page-area"><div class="page"><div class="plot" id="plot-${id}"></div></div></div>`;
     setTitle(id);
     place(id);
     bind(el, id);
@@ -203,7 +203,19 @@
     if (App.graph(id)) {
       const page = el.querySelector('.page');
       page.addEventListener('dblclick', (e) => App.emit('graphDblClick', { id, target: e.target, event: e }));
-      page.addEventListener('click', (e) => { if (App.tool === 'text') App.emit('textTool', { id, x: e.clientX, y: e.clientY }); });
+      // A click (press + release without moving) selects a text object, or places text with the Text tool.
+      // Captured on mousedown because Plotly's drag handlers can swallow the click event.
+      page.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+        const down = { x: e.clientX, y: e.clientY, target: e.target };
+        const up = (ev) => {
+          document.removeEventListener('mouseup', up, true);
+          if (Math.hypot(ev.clientX - down.x, ev.clientY - down.y) > 4) return;
+          if (App.tool === 'text') App.emit('textTool', { id, x: ev.clientX, y: ev.clientY });
+          else App.emit('graphClick', { id, target: down.target });
+        };
+        document.addEventListener('mouseup', up, true);
+      }, true);
       page.addEventListener('contextmenu', (e) => { e.preventDefault(); App.emit('graphMenu', { id, x: e.clientX, y: e.clientY, target: e.target }); });
     }
   }

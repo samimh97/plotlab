@@ -52,6 +52,24 @@ code { background: #eef0f3; padding: 0 3px; border-radius: 2px; font-size: 11px;
 .plotbar { border-top: 1px solid var(--border-soft); border-bottom: 0; }
 .vtools { flex-direction: column; flex-wrap: nowrap; border: 0; border-right: 1px solid var(--border-soft); padding: 4px 2px; gap: 2px; }
 
+/* Format toolbar */
+.fmtbar { gap: 3px; }
+.fmtbar.off { opacity: .55; }
+.fmtbar select, .fmtbar input[type=number] { height: 22px; border: 1px solid #a9afb8; background: #fff; padding: 0 3px; }
+#fmtFont { width: 140px; }
+#fmtSize { width: 52px; }
+.fmt-target { min-width: 118px; padding: 2px 8px; margin-right: 4px; border: 1px solid #c9cdd3; background: #fff; color: var(--muted); border-radius: 2px; white-space: nowrap; }
+.fmt-target.has-sel { color: #1f4fd8; border-color: #8fb0e2; background: #eef4fd; font-weight: 600; }
+.fmt-color { display: flex; align-items: center; gap: 2px; padding: 0 4px; height: 24px; border: 1px solid transparent; }
+.fmt-color:hover { border-color: #9ab8e8; background: #dce7f8; }
+.fmt-color input { width: 22px; height: 18px; border: 0; padding: 0; background: none; }
+.sel-box { position: absolute; z-index: 6; border: 1.5px dashed #1f4fd8; pointer-events: none; box-shadow: 0 0 0 1px rgba(255,255,255,.8); }
+.txt-tools { display: flex; flex-wrap: wrap; gap: 2px; margin-bottom: 4px; }
+.txt-tools button { min-width: 24px; height: 22px; padding: 0 4px; border: 1px solid #b9bec7; background: #fff; cursor: pointer; font-size: 12px; }
+.txt-tools button:hover { border-color: var(--accent); background: #eef4fd; }
+.txt-sym { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 2px; }
+#txText { width: 100%; font-family: inherit; font-size: 13px; }
+
 /* ---------- main layout & docks ---------- */
 .main { flex: 1; display: flex; min-height: 0; }
 .center { flex: 1; display: flex; flex-direction: column; min-width: 0; }
@@ -94,7 +112,14 @@ code { background: #eef0f3; padding: 0 3px; border-radius: 2px; font-size: 11px;
 .om-plot input { margin: 0 2px 0 0; }
 .sw { width: 12px; height: 12px; border: 1px solid rgba(0,0,0,.35); flex: none; display: inline-block; }
 .role { display: inline-block; min-width: 30px; text-align: center; font-size: 10px; border-radius: 2px; background: #e8ebf0; padding: 0 3px; }
-.role-X { color: #b45309; } .role-Y { color: var(--accent); } .role-Yerr, .role-Xerr { color: #7c3aed; } .role-Label { color: #0f766e; } .role-Disregard { color: #888; }
+.role-X { color: #b45309; } .role-Y { color: var(--accent); } .role-Yerr, .role-Xerr { color: #7c3aed; } .role-Label { color: #0f766e; } .role-Z { color: #be123c; }
+.ws td.mask { color: #e00000; background: #ffecec; }
+.win.book .win-body { flex-direction: column; }
+.sheet-tabs { display: flex; align-items: flex-start; height: 22px; padding: 0 4px; background: #e8e8e8; border-top: 1px solid #bdbdbd; flex: none; overflow-x: auto; font-size: 12px; user-select: none; }
+.sheet-tabs .st { padding: 2px 12px; border: 1px solid #a8a8a8; border-top: none; background: #d8d8d8; margin-right: -1px; cursor: pointer; white-space: nowrap; border-radius: 0 0 3px 3px; }
+.sheet-tabs .st.on { background: #fff; font-weight: 600; }
+.sheet-tabs .st-add { padding: 2px 8px; cursor: pointer; color: #333; }
+.sheet-tabs .st-add:hover, .sheet-tabs .st:hover { background: #f4f4f4; } .role-Disregard { color: #888; }
 
 /* Results log */
 .log-body { flex: 1; overflow: auto; padding: 4px 8px; font-family: Consolas, "Courier New", monospace; font-size: 12px; }
@@ -139,6 +164,13 @@ code { background: #eef0f3; padding: 0 3px; border-radius: 2px; font-size: 11px;
 .page-area { position: absolute; inset: 0; display: grid; place-items: center; background: #c8ccd2; overflow: hidden; }
 .page { position: relative; background: #fff; box-shadow: 1px 1px 0 #7b828c, 3px 3px 6px rgba(0,0,0,.25); }
 .page .plot { position: absolute; inset: 0; }
+.layer-badges { position: absolute; left: 3px; top: 3px; z-index: 5; display: flex; gap: 2px; }
+.layer-badges span { width: 15px; height: 15px; display: grid; place-items: center; font-size: 10px; background: #e5e5e5; border: 1px solid #8a8a8a; color: #222; cursor: pointer; user-select: none; }
+.layer-badges span.on { background: #1f4fd8; border-color: #12318a; color: #fff; }
+.om-layer.on { font-weight: 600; }
+.workspace[data-tool="line"] .plot, .workspace[data-tool="arrow"] .plot, .workspace[data-tool="rect"] .plot, .workspace[data-tool="ellipse"] .plot, .workspace[data-tool="freehand"] .plot { cursor: crosshair; }
+.workspace[data-tool="line"] .plot .nsewdrag, .workspace[data-tool="arrow"] .plot .nsewdrag, .workspace[data-tool="rect"] .plot .nsewdrag, .workspace[data-tool="ellipse"] .plot .nsewdrag, .workspace[data-tool="freehand"] .plot .nsewdrag { cursor: crosshair !important; }
+.row-btns { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
 .layer-badge { position: absolute; left: 3px; top: 3px; z-index: 5; width: 15px; height: 15px; display: grid; place-items: center; font-size: 10px; background: #e5e5e5; border: 1px solid #8a8a8a; color: #222; pointer-events: none; }
 
 /* ---------- worksheet ---------- */
@@ -216,3 +248,14 @@ table.stats td:not(:first-child), table.stats th:not(:first-child) { text-align:
 
 .toast { position: fixed; bottom: 56px; left: 50%; transform: translateX(-50%); background: #263238; color: #fff; padding: 7px 14px; border-radius: 4px; z-index: 2000; box-shadow: 0 4px 14px rgba(0,0,0,.25); pointer-events: none; }
 .toast.err { background: #c62828; }
+
+/* worksheet cell notes (wsextra.js) */
+.ws td.has-note, td.has-note { position: relative; }
+td.has-note::after { content: ''; position: absolute; top: 0; right: 0; border-top: 6px solid #d00; border-left: 6px solid transparent; }
+
+/* Symbol Map tabs (textfmt.js) */
+.sym-map { margin-top: 3px; width: 100%; }
+.sym-tabs { display: flex; flex-wrap: wrap; gap: 1px; border-bottom: 1px solid #b8c4d6; margin-bottom: 3px; }
+.sym-tabs .sym-tab { font-size: 11px; padding: 2px 6px; border: 1px solid #c9d2df; border-bottom: none; background: #eef2f8; min-width: 0; }
+.sym-tabs .sym-tab.on { background: #fff; font-weight: bold; }
+.sym-pane { max-height: 120px; overflow-y: auto; }

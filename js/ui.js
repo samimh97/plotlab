@@ -32,6 +32,13 @@
     pan: S('<path d="M8 1.5v13M1.5 8h13M8 1.5L6 3.5M8 1.5l2 2M8 14.5l-2-2M8 14.5l2-2M1.5 8l2-2M1.5 8l2 2M14.5 8l-2-2M14.5 8l-2 2" stroke="#333" stroke-width="1.2"/>'),
     reader: S('<circle cx="8" cy="8" r="5" stroke="#e41a1c"/><path d="M8 1v4M8 11v4M1 8h4M11 8h4" stroke="#333" stroke-width="1.2"/><circle cx="8" cy="8" r=".9" fill="#e41a1c"/>'),
     text: S('<path d="M3 3.5V2h10v1.5M8 2v12M6 14h4" stroke="#1f4fd8" stroke-width="1.6"/>'),
+    drawLine: S('<path d="M2.5 13.5l11-11" stroke="#222" stroke-width="1.6"/>'),
+    drawArrow: S('<path d="M2.5 13.5L12 4" stroke="#222" stroke-width="1.6"/><path d="M7.5 3h6v6z" fill="#222"/>'),
+    drawRect: S('<rect x="2.5" y="4" width="11" height="8" stroke="#222" stroke-width="1.4"/>'),
+    drawEllipse: S('<ellipse cx="8" cy="8" rx="5.8" ry="4.3" stroke="#222" stroke-width="1.4"/>'),
+    drawFree: S('<path d="M2 11c2-6 4 2 6-2s3-5 6-3" stroke="#222" stroke-width="1.5" fill="none"/>'),
+    refline: S('<path d="M1.5 8h13" stroke="#d62728" stroke-width="1.4" stroke-dasharray="2.5 1.5"/><path d="M2 13l3-4 3 2 3-6 3 2" stroke="#1f4fd8" stroke-width="1.2" fill="none"/>'),
+    layers: S('<rect x="1.5" y="1.5" width="9" height="7" fill="#fff" stroke="#333"/><rect x="5.5" y="7.5" width="9" height="7" fill="#dfe8fb" stroke="#1f4fd8"/>'),
     rescale: S('<rect x="4.5" y="4.5" width="7" height="7" stroke="#888" stroke-dasharray="1.5 1.5"/><path d="M1.5 5V1.5H5M11 1.5h3.5V5M14.5 11v3.5H11M5 14.5H1.5V11" stroke="#333" stroke-width="1.4"/>'),
     legend: S('<rect x="1.5" y="3.5" width="13" height="9" fill="#fff" stroke="#555"/><path d="M3.5 6.5h3" stroke="#e41a1c" stroke-width="1.5"/><path d="M3.5 9.5h3" stroke="#1f4fd8" stroke-width="1.5"/><path d="M8 6.5h5M8 9.5h5" stroke="#999"/>'),
     details: S('<rect x="1.5" y="2.5" width="13" height="11" fill="#fff" stroke="#555"/><path d="M1.5 5.5h13" stroke="#555"/><path d="M4 8h5M4 10.5h7" stroke="#1f4fd8"/>'),
@@ -48,6 +55,10 @@
     violin: S('<path d="M8 1.5c-1 3-3.5 3.5-3.5 6.5S7 11 8 14.5c1-3.5 3.5-3.5 3.5-6.5S9 4.5 8 1.5z" fill="#e3d7f5" stroke="#800080"/><path d="M6.5 8h3" stroke="#800080"/>'),
     pie: S('<circle cx="8" cy="8" r="6.3" fill="#1f4fd8" stroke="#000" stroke-width=".7"/><path d="M8 8V1.7A6.3 6.3 0 0114.2 9z" fill="#e41a1c" stroke="#000" stroke-width=".7"/><path d="M8 8l6.2 1A6.3 6.3 0 019 14.2z" fill="#ffb000" stroke="#000" stroke-width=".7"/>'),
     folder: S('<path d="M1.5 4V13h13V5.5H7L5.5 4z" fill="#f6d77a" stroke="#8a6d1f"/>'),
+    fontUp: S('<text x="0.5" y="13" font-size="12" font-family="Georgia,serif" font-weight="700" fill="#222">A</text><path d="M11 7.5l2.5-3 2.5 3" stroke="#1a7f37" stroke-width="1.5"/>'),
+    fontDown: S('<text x="0.5" y="13" font-size="10" font-family="Georgia,serif" font-weight="700" fill="#222">A</text><path d="M10.5 4.5l2.5 3 2.5-3" stroke="#c62828" stroke-width="1.5"/>'),
+    textEdit: S('<path d="M2 3V2h8v1M6 2v9M4.5 11h3" stroke="#1f4fd8" stroke-width="1.4"/><path d="M9 14l1-3 4-4 2 2-4 4z" fill="#ffd36b" stroke="#8a6d1f"/>'),
+    trash: S('<path d="M3 4.5h10M6.5 4.5V3h3v1.5" stroke="#555" stroke-width="1.2"/><path d="M4.5 4.5l.7 9.5h5.6l.7-9.5" fill="#fde2e2" stroke="#c62828" stroke-width="1.1"/><path d="M7 7v5M9 7v5" stroke="#c62828"/>'),
     log: S('<rect x="2.5" y="1.5" width="11" height="13" fill="#fff" stroke="#555"/><path d="M4.5 5h7M4.5 7.5h7M4.5 10h5" stroke="#777"/>')
   };
 
@@ -253,9 +264,13 @@
     const it = App.activeItem();
     if (!it) { body.innerHTML = '<div class="muted pad">No active window</div>'; return; }
     if (it.kind === 'graph') {
-      body.innerHTML = `<div class="tree-node root">${App.ICONS.graph}<b>${esc(it.name)}</b></div><div class="tree-node child">${App.ICONS.details}Layer1</div>` +
-        (it.series.length ? it.series.map((s, i) => `<div class="tree-node leaf om-plot" data-sid="${s.id}"><input type="checkbox" data-vis="${s.id}"${s.visible !== false ? ' checked' : ''}>
-          <span class="sw" style="background:${s.color}"></span><span>${i + 1}. ${esc(App.seriesName(s))}</span></div>`).join('') : '<div class="muted pad">Empty layer. Select data in a workbook, then use the Plot menu.</div>');
+      const nL = App.Layers ? App.Layers.count(it) : 1, act = App.Layers ? App.Layers.active(it) : 0;
+      body.innerHTML = `<div class="tree-node root">${App.ICONS.graph}<b>${esc(it.name)}</b></div>` + [...Array(nL).keys()].map((k) => {
+        const ss = it.series.map((s, i) => [s, i]).filter(([s]) => (s.layer || 0) === k);
+        return `<div class="tree-node child om-layer${k === act ? ' on' : ''}" data-k="${k}">${App.ICONS.details}Layer${k + 1}${k === act ? ' <span class="muted">(active)</span>' : ''}</div>` +
+          (ss.length ? ss.map(([s, i]) => `<div class="tree-node leaf om-plot" data-sid="${s.id}"><input type="checkbox" data-vis="${s.id}"${s.visible !== false ? ' checked' : ''}>
+          <span class="sw" style="background:${s.color}"></span><span>${i + 1}. ${esc(String(App.seriesName(s)).replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]*>/g, ''))}</span></div>`).join('') : '<div class="muted pad">Empty layer. Select data in a workbook, then use the Plot menu.</div>');
+      }).join('');
     } else {
       body.innerHTML = `<div class="tree-node root">${App.ICONS.book}<b>${esc(it.name)}</b></div><div class="tree-node child">${App.ICONS.book}${esc(it.sheet)}</div>` +
         it.columns.map((c, i) => `<div class="tree-node leaf om-col" data-c="${i}"><span class="role role-${c.role}">${App.ROLE_TAG[c.role]}</span><span>${App.colLetter(i)}${c.longName ? ' — ' + esc(c.longName) : ''}</span></div>`).join('');
@@ -278,6 +293,8 @@
       if (c) { const b = App.activeItem(); if (App.grids[b.id]) App.grids[b.id].selectColumns([+c.dataset.c]); }
     });
     body.addEventListener('click', (e) => {
+      const l = e.target.closest('.om-layer');
+      if (l && App.activeGraph() && App.Layers) { App.Layers.setActive(App.activeGraph(), +l.dataset.k); }
       const c = e.target.closest('.om-col');
       if (c) { const b = App.activeItem(); if (App.grids[b.id]) App.grids[b.id].selectColumns([+c.dataset.c]); }
     });
@@ -315,7 +332,7 @@
     if (sel && sel.count > 0 && sel.multi) s.textContent = `Average=${App.fmt(sel.mean)}   Sum=${App.fmt(sel.sum)}   Count=${sel.count}   Min=${App.fmt(sel.min)}   Max=${App.fmt(sel.max)}`;
     else s.textContent = '';
     const it = App.activeItem();
-    $('#sbWin').textContent = it ? (it.kind === 'book' ? `[${it.name}]${it.sheet}` : `${it.name} : Layer1`) : '';
+    $('#sbWin').textContent = it ? (it.kind === 'book' ? `[${it.name}]${it.sheet}` : `${it.name} : Layer${(App.Layers ? App.Layers.active(it) : 0) + 1}`) : '';
   }
 
   /* ---------------- panel visibility ---------------- */

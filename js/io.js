@@ -111,7 +111,13 @@
       p.books = [b]; p.graphs = [g];
     }
     p.graphs.forEach((g) => { g.g = Object.assign(App.defaultGraph(), g.g || {}); });
-    p.books.forEach((b) => b.columns.forEach((c) => { c.width = c.width || 84; c.formula = c.formula || ''; }));
+    p.books.forEach((b) => {
+      if (!Array.isArray(b.sheets) || !b.sheets.length) { b.sheets = [{ id: App.newId('sh'), name: b.sheet || 'Sheet1', columns: null }]; b.activeSheet = 0; }
+      b.activeSheet = Math.min(b.activeSheet || 0, b.sheets.length - 1);
+      b.sheets.forEach((sh, i) => { if (i === b.activeSheet) sh.columns = null; });
+      b.sheets.forEach((sh) => (sh.columns || []).forEach((c) => { c.width = c.width || 84; c.formula = c.formula || ''; }));
+      b.columns.forEach((c) => { c.width = c.width || 84; c.formula = c.formula || ''; });
+    });
     return p;
   }
 
@@ -124,33 +130,43 @@
   /* ---- autosave + undo/redo (whole-project snapshots) ---- */
   const KEY = 'plotlab.autosave.v2';
   const MAX = 40;
-  let undo = [], redo = [], current = null, timer = null, suspended = false;
+  let undo = [], redo = [], current = null, curKey = null, timer = null, suspended = false;
+
+  /** Only the data counts for undo — window positions, focus and padding rows do not. */
+  function dataKey() {
+    const st = App.state;
+    const trim = (b) => {
+      const last = App.lastFilled(b);
+      return { n: b.name, c: b.columns.map((c) => [c.role, c.longName, c.unit, c.comment, c.formula, c.width, c.mask, c.cells.slice(0, last + 1)]), s: [b.sheet, b.activeSheet, b.sheets] };
+    };
+    return JSON.stringify([st.name, st.books.map(trim), st.graphs, (st.log || []).length]);
+  }
+  function save() { try { localStorage.setItem(KEY, current); } catch (e) { /* quota */ } }
 
   function snapshotNow() {
-    const s = serialize();
-    if (s === current) return;
+    const k = dataKey();
+    if (k === curKey) { current = serialize(); save(); return; }   // UI-only change: refresh autosave, no undo step
     if (current !== null) { undo.push(current); if (undo.length > MAX) undo.shift(); redo.length = 0; }
-    current = s;
-    try { localStorage.setItem(KEY, s); } catch (e) { /* quota */ }
+    current = serialize(); curKey = k;
+    save();
     App.emit('history');
   }
   function schedule() { if (suspended) return; clearTimeout(timer); timer = setTimeout(snapshotNow, 350); }
-  function resetHistory() { clearTimeout(timer); undo.length = 0; redo.length = 0; current = serialize(); App.emit('history'); }
+  function resetHistory() { clearTimeout(timer); undo.length = 0; redo.length = 0; current = serialize(); curKey = dataKey(); App.emit('history'); }
 
   function step(from, to) {
     clearTimeout(timer);
-    snapshotNowIfPending();
+    if (dataKey() !== curKey) snapshotNow();          // commit an edit made in the last 350 ms first
     if (!from.length) return false;
     to.push(current);
-    current = from.pop();
+    const target = from.pop();
     suspended = true;
-    App.loadProject(deserialize(current), true);
-    suspended = false;
-    try { localStorage.setItem(KEY, current); } catch (e) { /* quota */ }
+    try { App.loadProject(deserialize(target), true); } finally { suspended = false; }
+    current = serialize(); curKey = dataKey();          // the state as actually loaded
+    save();
     App.emit('history');
     return true;
   }
-  function snapshotNowIfPending() { const s = serialize(); if (s !== current) { undo.push(current); redo.length = 0; current = s; } }
 
   window.PlotIO = {
     parseDelimited, importText, exportCSV, download, serialize, deserialize, readFile,

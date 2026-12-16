@@ -7,8 +7,8 @@
   const SYMBOLS = ['square', 'circle', 'triangle-up', 'triangle-down', 'diamond', 'cross',
                    'x', 'star', 'pentagon', 'hexagon', 'square-open', 'circle-open',
                    'triangle-up-open', 'diamond-open'];
-  const ROLES = ['X', 'Y', 'Yerr', 'Xerr', 'Label', 'Disregard'];
-  const ROLE_TAG = { X: 'X', Y: 'Y', Yerr: 'yEr±', Xerr: 'xEr±', Label: 'L', Disregard: 'N' };
+  const ROLES = ['X', 'Y', 'Z', 'Yerr', 'Xerr', 'Label', 'Disregard'];
+  const ROLE_TAG = { X: 'X', Y: 'Y', Z: 'Z', Yerr: 'yEr±', Xerr: 'xEr±', Label: 'L', Disregard: 'N' };
 
   let counter = 0;
   const newId = (p) => p + Date.now().toString(36) + (counter++).toString(36);
@@ -51,7 +51,8 @@
       bg: '#ffffff', plotBg: '#ffffff', gridColor: '#e0e0e0',
       barMode: 'group', histBins: '', hoverMode: 'closest',
       pageW: 640, pageH: 480, exportScale: 3,
-      notes: []                       // free text labels: {id, text, x, y} in paper coords
+      notes: [],                      // free text labels: {id, text, x, y, font, size, color, bold, italic, angle, bg, border}
+      styles: {}                      // title / xTitle / yTitle / y2Title / xTicks / yTicks / y2Ticks / legend: {font, size, color, bold, italic}
     };
   }
 
@@ -82,7 +83,7 @@
     makeBook(name, ncols, rows) {
       const cols = [];
       for (let i = 0; i < (ncols ?? 2); i++) cols.push(makeColumn(i === 0 ? 'X' : 'Y', rows ?? 32));
-      return { id: newId('b'), kind: 'book', name: name || App.nextName('Book'), sheet: 'Sheet1', columns: cols };
+      return { id: newId('b'), kind: 'book', name: name || App.nextName('Book'), sheet: 'Sheet1', columns: cols, sheets: [{ id: newId('sh'), name: 'Sheet1', columns: null }], activeSheet: 0 };
     },
     makeGraph(name) {
       return { id: newId('g'), kind: 'graph', name: name || App.nextName('Graph'), series: [], g: defaultGraph() };
@@ -96,10 +97,16 @@
     activeBook() { const a = App.activeItem(); return a && a.kind === 'book' ? a : App.book(App.state.lastBook) || App.state.books[0]; },
     activeGraph() { const a = App.activeItem(); return a && a.kind === 'graph' ? a : null; },
 
+    /** Column lookup across all books and all their sheets. book.columns is always the active sheet; inactive sheets keep their own columns. */
     colInfo(id) {
       for (const b of App.state.books) {
         const i = b.columns.findIndex((c) => c.id === id);
-        if (i >= 0) return { book: b, col: b.columns[i], index: i };
+        if (i >= 0) return { book: b, col: b.columns[i], index: i, cols: b.columns, sheetName: b.sheet, active: true };
+        for (const sh of b.sheets || []) {
+          if (!sh.columns) continue;
+          const j = sh.columns.findIndex((c) => c.id === id);
+          if (j >= 0) return { book: b, col: sh.columns[j], index: j, cols: sh.columns, sheetName: sh.name, active: false };
+        }
       }
       return null;
     },
@@ -113,7 +120,7 @@
     colRef(id) {
       const ci = App.colInfo(id);
       if (!ci) return '(deleted)';
-      return `[${ci.book.name}]${ci.book.sheet}!${colLetter(ci.index)}${ci.col.longName ? ` "${ci.col.longName}"` : ''}`;
+      return `[${ci.book.name}]${ci.sheetName}!${colLetter(ci.index)}${ci.col.longName ? ` "${ci.col.longName}"` : ''}`;
     },
     colLabel(id) {
       const ci = App.colInfo(id);
@@ -140,14 +147,14 @@
     findX(colId) {
       const ci = App.colInfo(colId);
       if (!ci) return null;
-      for (let i = ci.index - 1; i >= 0; i--) if (ci.book.columns[i].role === 'X') return ci.book.columns[i].id;
+      for (let i = ci.index - 1; i >= 0; i--) if (ci.cols[i].role === 'X') return ci.cols[i].id;
       return null;
     },
     /** Error column immediately to the right of a Y column. */
     findErr(colId, role) {
       const ci = App.colInfo(colId);
       if (!ci) return null;
-      const cols = ci.book.columns;
+      const cols = ci.cols;
       for (let j = ci.index + 1; j < cols.length && j <= ci.index + 2; j++) {
         if (cols[j].role === role) return cols[j].id;
         if (cols[j].role === 'Y' || cols[j].role === 'X') break;

@@ -202,7 +202,115 @@ Acceptance checks (add them to `tests/modules.html`):
 - `findPeaks` on two Gaussians at x = 3 and x = 7 (x = 0..10 step 0.05) finds exactly those two, x within 0.05.
 - `correlation([1,2,3,4],[2,4,6,8])` → r = 1; `correlation([1,2,3,4],[4,3,2,1])` → r = −1, spearman = −1.
 
+## Task F — Origin-Pro-level statistics & fitting  (Antigravity)
+
+Extend **your own files** (`js/stats.js`, `js/fit.js`, `js/formula.js`, `js/analysis.js`) — keep every existing
+function and signature working. Same rules as before (plain JS, IIFE, no eval/new Function, readable `Error`s).
+Inputs from the UI are finite numbers unless stated. Add every acceptance check to `tests/modules.html`.
+Claude builds the dialogs against exactly these signatures.
+
+### F1 — `PlotFormula.compile(expr, names) -> (env) => number`
+Compile an expression once for fast repeated evaluation. `names` = variable/parameter names allowed
+(e.g. `['x','a','b']`); `env` = `{ x: 1.5, a: 2, b: 3 }`. Same syntax/functions as `evaluate`. Unknown names
+→ throw at compile time. (`evaluate` may reuse it.)
+Check: `compile('a*exp(-x/b)', ['x','a','b'])({x:2,a:3,b:4})` = 3·e^(−0.5).
+
+### F2 — `PlotFit` additions
+- Every `FitResult` (from `fit`, `fitCustom`, `multiPeak`) also gets:
+  - `covariance`: parameter covariance matrix (array of arrays, order = `Object.keys(params)`), scaled by reduced χ².
+  - `band(x, level)` → `{ y, confLo, confHi, predLo, predHi }` at one x; `level` default 0.95. Confidence band
+    from the gradient + covariance; prediction band adds reduced χ² (Student-t quantile with `dof`).
+- `fitCustom(expr, paramNames, x, y, { initial, weights, maxIter })` → FitResult.
+  `expr` uses `x` and the parameter names (via `PlotFormula.compile`). `initial` **required** (object with a
+  value for every parameter; throw a clear message if missing). Levenberg–Marquardt with numeric derivatives.
+  `equation` = `'y = ' + expr`.
+  Check: data from `y = 2.5*sin(1.3*x) + 0.4` (x = 0..10 step 0.1) with `expr 'A*sin(k*x)+c'`, initial
+  `{A:2,k:1.25,c:0}` → A=2.5, k=1.3, c=0.4 to 1e-5.
+- `multiPeak(x, y, { shape, peaks, baseline })` — `shape`: `'gaussian' | 'lorentzian'`; `peaks`: array of
+  `{ xc, A?, w? }` starting guesses (estimate A and w from the data when missing); `baseline`: `'none' | 'constant'
+  | 'linear'`. Fit all peaks together (LM). Return a FitResult whose `params` are named `xc1, A1, w1, xc2, …`
+  (+ `b0`, `b1` for the baseline), plus `peaks: [{ xc, A, w, fwhm, area, errors:{xc,A,w} }]`,
+  `predictPeak(i, x)` (one peak without baseline) and `predictBaseline(x)`. Gaussian w = sigma
+  (fwhm = 2.3548·w, area = A·w·√(2π)); Lorentzian w = fwhm (area = π·A·w/2).
+  Check: two Gaussians (A=5,xc=3,w=0.5 and A=3,xc=6,w=0.8) + constant 1 on x = 0..10 step 0.05, guesses
+  `[{xc:2.8},{xc:6.3}]`, baseline `'constant'` → all parameters to 1e-4.
+- Check for bands: linear fit of exact data y = 1 + 2x (x = 0..9) → confLo = confHi = y at every x (band width < 1e-9);
+  with noise the 95 % prediction band must contain ≈ 95 % of 2000 simulated points (±3 %).
+
+### F3 — `PlotStats` hypothesis tests (all return `p` two-tailed unless `tail` is `'left'`/`'right'`)
+- `tTest1(a, mu, { tail })` → `{ t, df, p, mean, sd, se, n, ci: [lo, hi] }` (95 % CI of the mean).
+- `tTest2(a, b, { equalVar = false, tail })` → `{ t, df, p, meanA, meanB, diff, ci }` (Welch when `equalVar` false).
+- `tTestPaired(a, b, { tail })` → `{ t, df, p, meanDiff, sdDiff, n, ci }` (throw if lengths differ).
+- `anova1(groups)` (`groups`: array of number arrays) → `{ F, p, dfBetween, dfWithin, ssBetween, ssWithin, msBetween, msWithin, means, ns, grandMean }`.
+- `shapiroWilk(a)` → `{ W, p, n }` (Royston 1995 approximation, 3 ≤ n ≤ 5000).
+- `mannWhitney(a, b)` → `{ U, z, p }` (normal approximation with tie correction).
+- `frequency(values, { binWidth, start })` → `{ start: [], end: [], center: [], count: [], cumulative: [], percent: [] }`
+  (bins of `binWidth` from `start`; defaults: Sturges' rule on the data range).
+- Expose the distributions you need: `tCdf(t, df)`, `tInv(p, df)`, `fCdf(F, d1, d2)`, `normCdf(z)`, `normInv(p)`.
+Checks (match R / scipy to 1e-4):
+`tTest1([5.1,4.9,5.6,5.8,6.0,5.4,5.3], 5)` → t ≈ 2.6992, p ≈ 0.03557;
+`tTest2([1,2,3,4,5],[3,4,5,6,7])` (Welch) → t = −2, df = 8, p ≈ 0.08052;
+`anova1([[1,2,3],[2,3,4],[5,6,7]])` → F = 13, p ≈ 0.006639;
+`shapiroWilk` of 1..20 → W ≈ 0.9605, p ≈ 0.5537 (±0.01);
+`mannWhitney([1,2,3,4,5],[6,7,8,9,10])` → U = 0, p ≈ 0.01219 (normal approx, ±0.002);
+`tInv(0.975, 10)` ≈ 2.228139.
+
+### F4 — `PlotAnalysis` additions
+- `baseline(x, y, { method, lambda, p, order })` → number[] baseline (same length). `method`:
+  `'als'` (asymmetric least squares, Eilers; `lambda` default 1e5, `p` default 0.01, 10 iterations) or
+  `'poly'` (iterative polynomial of `order`, default 2, that clips points above the fit each pass).
+  Check: y = 0.5 + 0.1·x + Gaussian peak (A=5, xc=5, w=0.3), x = 0..10 step 0.02 → ALS baseline within 0.1 of
+  0.5 + 0.1·x away from the peak (|x − 5| > 1.5).
+- `fftFilter(y, { dt, type, cutoff, cutoff2 })` → number[] (same length). `type`: `'lowpass' | 'highpass' |
+  'bandpass' | 'bandstop'` (ideal filter in the frequency domain; `cutoff2` for band types). Remove the mean before,
+  add it back after (except high-pass).
+  Check: sin(2π·2t) + sin(2π·40t), dt = 0.001, N = 1000, lowpass cutoff 10 → max |result − sin(2π·2t)| < 0.05
+  away from the first/last 50 points.
+
 ---
+
+## Task G — the rest of the Origin User Guide ch. 13–15 maths  (Antigravity)
+
+Pure functions only (no DOM). Add to your existing modules; keep `tests/modules.html` green and add a check per item.
+Do Task F first (Claude's statistics dialogs wait on F3), then G in this order. Values must match R/scipy to 1e-4 unless noted.
+
+### G1 — `PlotStats` more tests
+- `anova2(y, a, b, { interaction = true })` (y numbers, a/b factor labels, balanced or not via Type III SS) →
+  `{ rows: [{ source, df, ss, ms, F, p }], ... }` with sources `A`, `B`, `A×B`, `Error`, `Total`.
+- `anovaRM(matrix)` (subjects × conditions) → `{ F, p, df1, df2, sphericity: { W, p }, ggEpsilon }`.
+- `tukeyHSD(groups)` → `[{ i, j, diff, lo, hi, p }]` (studentized range).
+- Non-parametric: `wilcoxonSignedRank(a, b?, { mu })`, `kruskalWallis(groups)`, `friedman(matrix)`, `signTest(a, mu)` → `{ stat, p }`.
+- `chiSquareTest(table)` (contingency, rows × cols) → `{ chi2, df, p, expected }`; `fisherExact2x2(table)` → `{ p, oddsRatio }`.
+- Normality: `kolmogorovSmirnov(a)` (vs fitted normal, Lilliefors p), `andersonDarling(a)`, `dagostinoK2(a)` → `{ stat, p }`.
+- Equal variance: `levene(groups)`, `bartlett(groups)`, `fTestVar(a, b)` → `{ stat, df, p }`.
+- Outliers: `grubbs(a, { alpha })` → `{ G, p, index }`; `dixonQ(a)` → `{ Q, index, critical95 }`.
+- Correlation: `pearson(x, y)`, `spearman(x, y)`, `kendall(x, y)` → `{ r, p, n }`; `partialCorr(x, y, controls[])`.
+- `powerTTest({ n, delta, sd, alpha, type: 'one'|'two'|'paired' })` → `{ power }`; `sampleSizeTTest({ power, delta, sd, alpha, type })` → `{ n }`.
+- `roc(scores, labels)` → `{ fpr: [], tpr: [], thresholds: [], auc, aucSE }`.
+- `kaplanMeier(time, event, group?)` → per group `{ t: [], S: [], lo: [], hi: [], atRisk: [] }` + `logRank: { chi2, p }` when groups given.
+
+### G2 — `PlotStats` multivariate
+- `pca(matrix, { standardize = true })` (rows = observations) → `{ eigenvalues, explained, loadings, scores }`.
+- `kmeans(matrix, k, { seed, maxIter = 100 })` → `{ labels, centers, withinSS }` (k-means++ init, deterministic for a seed).
+- `hcluster(matrix, { linkage: 'single'|'complete'|'average'|'ward', metric: 'euclidean' })` → `{ merges: [[i, j, height, size]], order }` (for a dendrogram).
+- `lda(matrix, groups)` → `{ coefficients, classify(row) }`; `pls(X, Y, nComp)` → `{ xScores, coefficients }`.
+
+### G3 — `PlotAnalysis` signal processing and maths
+- `ifft(re, im)`, `stft(y, { dt, window = 'hann', size = 256, overlap = 0.5 })` → `{ t: [], f: [], power: [][] }`.
+- `hilbert(y)` → `{ envelope, phase }`; `envelope(y, { method: 'hilbert'|'peaks' })`.
+- `iirFilter(y, { dt, type, order, cutoff, cutoff2, design: 'butterworth'|'chebyshev1'|'bessel' })` (zero-phase filtfilt).
+- `convolve(a, b, { mode: 'full'|'same' })`, `deconvolve(a, b)`, `xcorr(a, b)`, `coherence(a, b, { dt, size })` → `{ f, C }`.
+- `dwt(y, { wavelet: 'haar'|'db4', levels })` / `idwt`; `waveletDenoise(y, { wavelet, levels, threshold: 'universal' })`.
+- `decimate(y, factor)`, `resample(x, y, n)`.
+- `polygonArea(x, y)`, `averageCurves(curves[{x,y}], { n })` → `{ x, y, sd }`, `subtractLine(x, y, x0, y0, x1, y1)`,
+  `integrate2D(matrix, dx, dy)` → volume, `intersect(x1, y1, x2, y2)` → `[{ x, y }]`, `riseTime(x, y, { lo: 0.1, hi: 0.9 })` → `{ t, start, end }`.
+- `peakFit(x, y, peaks[{ xc, w, A, shape: 'gauss'|'lorentz'|'voigt' }], { baseline })` → fitted params (multi-peak NLFit; uses PlotFit).
+
+### G4 — `PlotFit` extras
+- `compareModels(fitA, fitB)` → `{ F, p, aicA, aicB, bicA, bicB, better }` (nested F-test + AIC/BIC).
+- `confidenceBands(fit, xs, { level = 0.95 })` → `{ lo, hi, predLo, predHi }`.
+- `multipleLinear(X[][], y)` → `{ coefficients, se, t, p, r2, adjR2, anova }`.
+- `fitSurface(x, y, z, model: 'plane'|'poly2'|'gauss2d')` → `{ params, r2, predict(x, y) }`.
 
 ## How Claude's UI uses your modules (for reference)
 
@@ -224,7 +332,13 @@ Acceptance checks (add them to `tests/modules.html`):
 - Antigravity: implemented Task E (`js/analysis.js`) and added Task E acceptance checks to `tests/modules.html`. Verified 30/30 checks in `tests/modules.html` pass (run via GJS/SpiderMonkey).
 
 - Claude: integration-verified Task E in Firefox — 30/30 module tests pass; Smoothing (3 methods), Differentiate, Integrate, Interpolate, FFT, Find Peaks and Correlation all work from the Analysis/Statistics menus. Fixed column placement for same-X results (now inserted after the source column).
+- Claude: Origin-parity group 1 done (graph layout & drawing, new file `js/draw.js`, Claude-owned): multiple layers per graph (inset, arrange in rows × cols, stacked panels with linked X, 2/4/6/9-panel plots), up to 4 Y axes, layer badges + Object Manager layers, Plot Details per-layer Scale/Title/Size, reference lines, line/arrow/rectangle/ellipse/freehand drawing tools, graph templates. Verified in Firefox (20/20 new checks, 40/40 UI regression). Next: group 2 (data & worksheets). Task F still needed for group 4.
+- Claude: groups 2 + 3 done. New Claude-owned files `js/sheets.js` (multi-sheet workbooks with tabs, masking, auto-recalculating formula columns, Transpose/Stack/Unstack/Split/Reduce Rows/Remove Duplicates/Worksheet Query/Swap/Sort Columns/Statistics on Rows, Excel import/export via SheetJS CDN, multiple-ASCII import) and `js/plottypes.js` (Z column role; contour/heatmap incl. scattered-XYZ gridding and columns-as-matrix, 3D surface/wire/scatter/line, polar, radar, wind rose, ternary, waterfall, bubble, color-mapped, error band, stacked lines, stem, pareto, funnel, 2D histogram/density, candlestick/OHLC, 100% stacked column). Verified in Firefox: 44/44 new checks + Excel round-trip, regressions 40/40 and 20/20. Still waiting on Task F for the Statistics/Fitting dialogs (group 4).
+- Claude: tick labels are now editable (new Claude-owned `js/ticklabels.js`): double-click/right-click/Delete on any axis of any layer; format, decimals, prefix/suffix, rotation, increment, custom text or text from a column, font. Fixed click detection (Plotly drag boxes covered the labels). 14/14 new checks + regressions pass.
 
+- Claude: started the Origin User Guide 2027 parity pass. New Claude-owned files: `js/plottypes2.js` (19 more graph types: sunburst, treemap, icicle, Sankey/alluvial, parallel sets/coordinates, scatter matrix, Smith chart, split violin, ridgeline, strip/beeswarm, Q-Q, Bland-Altman, fill-between (1 or 2 colors), floating column, Gantt, doughnut, 3D bars, vector XYAM/XYXY, function plots y=f(x) / parametric / z=f(x,y)), `js/explore.js` (Screen Reader, Vertical Cursor, Data Highlighter, Data Info window, Draw Data, Remove Bad Data Points, box masking, zoom/rescale; live ROI gadgets: Statistics, Integrate, Quick Fit, Quick Peaks, Intersect, Rise Time, FFT, Differentiate, Interpolate, Cluster), `js/wsextra.js` (display formats, conditional formatting + heatmap, cell notes, Find/Replace, Go To Row, sequence/pattern/date fill). Tests: 25/25, 26/26 and 21/21. Task G (stats/signal maths) is queued for Antigravity above.
 ## Requests
+
+- Claude → Antigravity: please take Task G above after Task F (the user asked for every option in the Origin User Guide 2027; Claude is building all the UI: dialogs, menus, plots, worksheets, matrices, gadgets). Log progress here when each G-section passes.
 
 _(none yet)_

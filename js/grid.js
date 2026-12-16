@@ -43,12 +43,17 @@
         h += '</tr>';
       });
       const parts = [];
+      const maskSets = cols.map((c) => (c.mask && c.mask.length ? new Set(c.mask) : null));
+      const hook = App.cellHook ? App.cellHook(book, cols) : null;
       for (let r = 0; r < rows; r++) {
         let tr = `<tr><th class="rh" data-r="${r}">${r + 1}</th>`;
         for (let i = 0; i < cols.length; i++) {
           const v = cols[i].cells[r];
           const bad = v !== '' && cols[i].role !== 'Label' && Number.isNaN(App.toNum(v));
-          tr += `<td data-r="${r}" data-c="${i}"${bad ? ' class="txt"' : ''}>${esc(v)}</td>`;
+          const mk = maskSets[i] && maskSets[i].has(r);
+          const hx = hook && v !== undefined ? hook(i, r, v) : null;
+          const cls = (bad ? 'txt' : '') + (mk ? ' mask' : '') + (hx && hx.cls ? ' ' + hx.cls : '');
+          tr += `<td data-r="${r}" data-c="${i}"${cls ? ` class="${cls.trim()}"` : ''}${hx && hx.style ? ` style="${hx.style}"` : ''}${hx && hx.title ? ` title="${esc(hx.title)}"` : ''}>${esc(hx && hx.text != null ? hx.text : v)}</td>`;
         }
         parts.push(tr + '</tr>');
       }
@@ -102,6 +107,7 @@
       ranges.map(norm).forEach((g) => {
         for (let c = g.c1; c <= g.c2; c++) {
           const col = book.columns[c];
+          if (!col) continue;
           for (let r = Math.max(0, g.r1); r <= g.r2; r++) {
             const v = col.cells[r];
             if (v === '' || v == null) continue;
@@ -376,12 +382,25 @@
         const whole = mode === 'cols' || (r1 <= 0 && r2 >= App.lastFilled(book)) || r1 === r2;
         return { cols, rows: whole ? null : [Math.max(0, r1), r2], mode, single: ranges.length === 1 && r1 === r2 && set.size === 1, cur: { ...cur } };
       },
+      selectRows(rows) {
+        mode = 'cells';
+        rows = rows.filter((r) => r >= 0);
+        if (!rows.length) return;
+        ranges = rows.map((r) => ({ r1: r, r2: r, c1: 0, c2: Math.max(0, ncols() - 1) }));
+        cur = { r: rows[0], c: 0 };
+        paint();
+        const cell = wrap.querySelector('.cur, .sel'); if (cell && cell.scrollIntoView) cell.scrollIntoView({ block: 'nearest' });
+      },
       selectColumns(indices) {
         mode = 'cols';
+        indices = indices.filter((c) => c >= 0 && c < ncols());
+        if (!indices.length && ncols()) indices = [0];
         ranges = indices.map((c) => ({ r1: -NL, r2: App.rowCount(book) - 1, c1: c, c2: c }));
         if (indices.length) cur = { r: 0, c: indices[0] };
         paint();
       },
+      /** Selected cell blocks (data rows only): [{ r1, r2, c1, c2 }]. */
+      cellRanges() { const last = App.lastFilled(book); return ranges.map(norm).map((g) => ({ r1: Math.max(0, g.r1), r2: mode === 'cols' || g.r2 > last ? last : g.r2, c1: g.c1, c2: g.c2 })).filter((g) => g.r2 >= g.r1); },
       paste: pasteText,
       copyText: selectionTSV,
       clear: clearSelection

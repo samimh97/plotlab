@@ -36,7 +36,9 @@
     const gr = App.graph(graphId);
     if (!gr) return;
     const snapshot = JSON.stringify({ series: gr.series, g: gr.g });
-    let node = start && start.sid ? { kind: 'plot', sid: start.sid } : { kind: (start && start.node) || 'layer' };
+    let node = start && start.sid ? { kind: 'plot', sid: start.sid } : { kind: (start && start.node) || 'layer', k: (start && start.k) || 0 };
+    const axT = () => App.layerAxTarget(gr, node.kind === 'layer' ? node.k || 0 : 0);      // where axis settings of the selected layer live
+    const isAxKey = (k) => App.AXIS_KEYS.includes(k);
     let tab = (start && start.tab) || null;
     let axSel = (start && start.axis) || 'x';
 
@@ -53,18 +55,20 @@
     const tree = el.querySelector('.pd-tree'), tabs = el.querySelector('.pd-tabs'), pane = el.querySelector('.pd-pane');
 
     function renderTree() {
-      const plots = gr.series.map((s, i) => `<div class="pd-node leaf${node.kind === 'plot' && node.sid === s.id ? ' sel' : ''}" data-sid="${s.id}"><span class="sw" style="background:${s.color}"></span>${i + 1}. ${esc(App.seriesName(s))}${s.type === 'fit' ? '' : `<span class="muted"> ${esc(s.y ? App.colRef(s.y) : '')}</span>`}</div>`).join('');
-      tree.innerHTML = `<div class="pd-node${node.kind === 'page' ? ' sel' : ''}" data-node="page">${App.ICONS.graph}${esc(gr.name)}</div>
-        <div class="pd-node l1${node.kind === 'layer' ? ' sel' : ''}" data-node="layer">${App.ICONS.details}Layer1</div>${plots}`;
+      const nL = App.Layers.count(gr);
+      const byLayer = (k) => gr.series.map((s, i) => [s, i]).filter(([s]) => (s.layer || 0) === k).map(([s, i]) => `<div class="pd-node leaf${node.kind === 'plot' && node.sid === s.id ? ' sel' : ''}" data-sid="${s.id}"><span class="sw" style="background:${s.color}"></span>${i + 1}. ${esc(App.seriesName(s))}${s.type === 'fit' ? '' : `<span class="muted"> ${esc(s.y ? App.colRef(s.y) : '')}</span>`}</div>`).join('');
+      tree.innerHTML = `<div class="pd-node${node.kind === 'page' ? ' sel' : ''}" data-node="page">${App.ICONS.graph}${esc(gr.name)}</div>` +
+        [...Array(nL).keys()].map((k) => `<div class="pd-node l1${node.kind === 'layer' && (node.k || 0) === k ? ' sel' : ''}" data-node="layer" data-k="${k}">${App.ICONS.details}Layer${k + 1}</div>${byLayer(k)}`).join('');
     }
 
     function tabList() {
       if (node.kind === 'page') return ['Print/Dimensions', 'Display', 'Legend/Title'];
-      if (node.kind === 'layer') return ['Scale', 'Title', 'Ticks', 'Grids', 'Frame/Background', 'Stack'];
+      if (node.kind === 'layer') return ['Scale', 'Title', 'Size', 'Ticks', 'Grids', 'Frame/Background', 'Stack'];
       const s = cur();
       if (!s) return [];
       if (s.type === 'fit') return ['Line', 'Fit'];
       const t = s.type, list = ['Data'];
+      if (App.SPECIAL && App.SPECIAL[t]) return list.concat(App.SPECIAL[t].tabs, ['Group']);
       if (['line', 'linesymbol', 'spline', 'step', 'area'].includes(t)) list.push('Line');
       if (['scatter', 'linesymbol', 'spline', 'box'].includes(t)) list.push('Symbol');
       if (['area', 'bar', 'hbar', 'histogram', 'box', 'violin'].includes(t)) list.push('Pattern');
@@ -76,7 +80,7 @@
     const cur = () => gr.series.find((s) => s.id === node.sid);
 
     const gI = (k, kind, extra) => {
-      const v = gr.g[k];
+      const v = isAxKey(k) ? axT()[k] : gr.g[k];
       if (kind === 'check') return `<input type="checkbox" data-g="${k}"${v ? ' checked' : ''}>`;
       if (kind === 'color') return `<input type="color" data-g="${k}" value="${esc(v)}">`;
       if (kind === 'number') return `<input type="number" data-g="${k}" value="${esc(v)}" ${extra || ''}>`;
@@ -111,13 +115,21 @@
         const P = { x: { min: 'xMin', max: 'xMax', type: 'xType', rev: 'xReverse', step: 'xTickStep', fmt: 'tickFormatX', label: 'xLabel' },
                     y: { min: 'yMin', max: 'yMax', type: 'yType', rev: 'yReverse', step: 'yTickStep', fmt: 'tickFormatY', label: 'yLabel' },
                     y2: { min: 'y2Min', max: 'y2Max', type: 'y2Type', label: 'y2Label' } }[axSel];
+        if (tab === 'Size') {
+          const dom = App.layerDomain(gr, node.k || 0);
+          const pct = (v) => Math.round(v * 1000) / 10;
+          return '<fieldset><legend>Layer area (% of page)</legend>' + fld('Left', `<input type="number" data-dom="x0" step="1" value="${pct(dom.x[0])}">`) + fld('Right', `<input type="number" data-dom="x1" step="1" value="${pct(dom.x[1])}">`) +
+            fld('Bottom', `<input type="number" data-dom="y0" step="1" value="${pct(dom.y[0])}">`) + fld('Top', `<input type="number" data-dom="y1" step="1" value="${pct(dom.y[1])}">`) + '</fieldset>' +
+            `<div class="row-btns"><button data-layact="arrange">Arrange Layers…</button><button data-layact="inset">Add Inset Layer</button>${(node.k || 0) > 0 ? '<button data-layact="delete">Delete This Layer</button>' : ''}</div>`;
+        }
         if (tab === 'Scale') return axSelect + '<fieldset><legend>Scale</legend>' + fld('From', gI(P.min, 'text', 'placeholder="auto"')) + fld('To', gI(P.max, 'text', 'placeholder="auto"')) +
           fld('Type', gI(P.type, axSel === 'y2' ? AXTYPES.slice(0, 2) : AXTYPES)) + (P.rev ? chk('Reverse', gI(P.rev, 'check')) : '') + '</fieldset>' +
           (P.step ? '<fieldset><legend>Major ticks</legend>' + fld('Increment', gI(P.step, 'text', 'placeholder="auto"')) + fld('Tick labels', gI(P.fmt, NUMFMT)) + '</fieldset>' : '') +
           '<div class="row-btns"><button data-rescale="1">Rescale to show all</button></div>';
         if (tab === 'Title') return axSelect + '<fieldset><legend>Axis title</legend>' + fld('Text', gI(P.label, 'text')) + '</fieldset><div class="muted">Tip: you can also click an axis title on the graph to edit it.</div>';
         if (tab === 'Ticks') return '<fieldset><legend>Ticks (all axes)</legend>' + fld('Style', gI('ticks', [['inside', 'In'], ['outside', 'Out'], ['none', 'None']])) + fld('Major length', gI('tickLen', 'number', 'min="0" max="20"')) +
-          chk('Minor ticks', gI('minorTicks', 'check')) + chk('Ticks on top / right too', gI('mirrorTicks', 'check')) + fld('Axis line width', gI('axisWidth', 'number', 'min="0.5" max="5" step="0.5"')) + '</fieldset>';
+          chk('Minor ticks', gI('minorTicks', 'check')) + chk('Ticks on top / right too', gI('mirrorTicks', 'check')) + fld('Axis line width', gI('axisWidth', 'number', 'min="0.5" max="5" step="0.5"')) + '</fieldset>' +
+          '<fieldset><legend>Tick labels</legend><div class="row-btns" style="margin:0"><button data-tl="x">Bottom X…</button><button data-tl="y">Left Y…</button><button data-tl="y2">Right Y…</button></div><div class="muted">Format, decimals, prefix/suffix, rotation, custom text, font.</div></fieldset>';
         if (tab === 'Grids') return '<fieldset><legend>Grid lines</legend>' + chk('Major grids', gI('grid', 'check')) + chk('Minor grids', gI('minorGrid', 'check')) + fld('Color', gI('gridColor', 'color')) + chk('Lines at zero', gI('zeroLine', 'check')) + '</fieldset>';
         if (tab === 'Frame/Background') return '<fieldset><legend>Layer</legend>' + chk('Frame (show top and right axes)', gI('frame', 'check')) + fld('Layer background', gI('plotBg', 'color')) + '</fieldset>';
         return '<fieldset><legend>Grouping</legend>' + fld('Bars', gI('barMode', [['group', 'Side by side'], ['stack', 'Stacked'], ['overlay', 'Overlap'], ['relative', 'Relative (±)']])) +
@@ -136,8 +148,10 @@
         return '<fieldset><legend>Line</legend>' + fld('Color', sI('color', 'color')) + fld('Width', sI('lineWidth', 'number', 2, 'min="0" step="0.5"')) + fld('Style', sI('dash', DASHES, 'solid')) +
           fld('Y axis', sI('yaxis', [['y', 'Left Y'], ['y2', 'Right Y']], 'y')) + fld('Legend text', sI('name', 'text', '')) + '</fieldset>';
       }
+      if (App.SPECIAL && App.SPECIAL[t] && App.SPECIAL[t].tabs.includes(tab)) return App.SPECIAL[t].pane(tab, { s, sI, fld, chk, opts, esc });
       switch (tab) {
-        case 'Data': return '<fieldset><legend>Plot</legend>' + fld('Plot type', sI('type', TYPES)) + fld('Plot on', sI('yaxis', [['y', 'Left Y axis'], ['y2', 'Right Y axis (Y2)']], 'y')) + fld('Legend text', sI('name', 'text', '', `placeholder="${esc(App.seriesName(Object.assign({}, s, { name: '' })))}"`)) + '</fieldset>' +
+        case 'Data': return '<fieldset><legend>Plot</legend>' + fld('Plot type', sI('type', TYPES)) + fld('Plot on', sI('yaxis', (s.layer || 0) === 0 ? [['y', 'Left Y axis'], ['y2', 'Right Y axis (Y2)'], ['y3', '3rd Y axis (right, offset)'], ['y4', '4th Y axis (left, offset)']] : [['y', 'Left Y axis'], ['y2', 'Right Y axis (Y2)']], 'y')) +
+          (App.Layers.count(gr) > 1 ? fld('Layer', sI('layer', [...Array(App.Layers.count(gr)).keys()].map((k) => [k, 'Layer' + (k + 1)]), 0)) : '') + fld('Legend text', sI('name', 'text', '', `placeholder="${esc(App.seriesName(Object.assign({}, s, { name: '' })))}"`)) + '</fieldset>' +
           '<fieldset><legend>Data</legend>' + (['histogram', 'box', 'violin'].includes(t) ? '' : fld(t === 'pie' ? 'Labels' : 'X', sI('x', 'col', null, '(row number)'))) + fld(t === 'pie' ? 'Values' : 'Y', sI('y', 'col')) +
           (['line', 'scatter', 'linesymbol', 'spline', 'step', 'area', 'bar', 'hbar'].includes(t) ? fld('Y error', sI('yerr', 'col', null, '(none)')) : '') +
           (['line', 'scatter', 'linesymbol', 'spline', 'step', 'area'].includes(t) ? fld('X error', sI('xerr', 'col', null, '(none)')) : '') +
@@ -174,7 +188,8 @@
     tree.addEventListener('click', (e) => {
       const n = e.target.closest('.pd-node');
       if (!n) return;
-      node = n.dataset.sid ? { kind: 'plot', sid: n.dataset.sid } : { kind: n.dataset.node };
+      node = n.dataset.sid ? { kind: 'plot', sid: n.dataset.sid } : { kind: n.dataset.node, k: +(n.dataset.k || 0) };
+      if (node.kind === 'layer') { gr.activeLayer = node.k; App.layerBadges(gr.id); }
       renderAll();
     });
     tabs.addEventListener('click', (e) => { const b = e.target.closest('button[data-tab]'); if (b) { tab = b.dataset.tab; renderPane(); } });
@@ -184,7 +199,11 @@
       if (b.dataset.ax) { axSel = b.dataset.ax; renderPane(); }
       if (b.dataset.preset) { Object.assign(gr.g, PRESETS[b.dataset.preset]); App.changed('graph', gr.id); renderPane(); }
       if (b.dataset.size) { const [w, h] = b.dataset.size.split('x'); gr.g.pageW = +w; gr.g.pageH = +h; App.changed('graph', gr.id); renderPane(); }
-      if (b.dataset.rescale) { ['xMin', 'xMax', 'yMin', 'yMax', 'y2Min', 'y2Max'].forEach((k) => { gr.g[k] = ''; }); App.changed('graph', gr.id); renderPane(); }
+      if (b.dataset.rescale) { const t = axT(); ['xMin', 'xMax', 'yMin', 'yMax', 'y2Min', 'y2Max'].forEach((k) => { t[k] = ''; }); App.changed('graph', gr.id); renderPane(); }
+      if (b.dataset.layact === 'arrange') App.arrangeDialog(gr);
+      if (b.dataset.tl) { const k = node.kind === 'layer' ? node.k || 0 : 0, w = b.dataset.tl; App.tickLabelDialog({ gid: gr.id, kind: w === 'x' ? 'xTicks' : w === 'y' ? 'yTicks' : 'y2Ticks', k, which: w, axId: App.axisIdOf(k, w) }); }
+      if (b.dataset.layact === 'inset') { App.Layers.addInset(gr); renderAll(); }
+      if (b.dataset.layact === 'delete') { App.Layers.remove(gr, node.k); node = { kind: 'layer', k: 0 }; renderAll(); }
     });
     const onEdit = (e) => {
       const t = e.target;
@@ -192,7 +211,14 @@
         let v = t.type === 'checkbox' ? t.checked : t.value;
         if (t.type === 'number' && v !== '') v = +v;
         if (t.dataset.g === 'hoverMode' && v === 'false') v = false;
-        gr.g[t.dataset.g] = v;
+        (isAxKey(t.dataset.g) ? axT() : gr.g)[t.dataset.g] = v;
+        App.changed('graph', gr.id);
+      } else if (t.dataset.dom) {
+        const k = node.k || 0, dom = JSON.parse(JSON.stringify(App.layerDomain(gr, k)));
+        const v = Math.max(0, Math.min(100, +t.value || 0)) / 100;
+        if (t.dataset.dom === 'x0') dom.x[0] = v; if (t.dataset.dom === 'x1') dom.x[1] = v; if (t.dataset.dom === 'y0') dom.y[0] = v; if (t.dataset.dom === 'y1') dom.y[1] = v;
+        if (dom.x[1] - dom.x[0] < 0.05 || dom.y[1] - dom.y[0] < 0.05) return App.toast('Layer too small', true);
+        if (k === 0) gr.g.domain = dom; else gr.g.layers[k - 1].domain = dom;
         App.changed('graph', gr.id);
       } else if (t.dataset.s) {
         const s = cur(), k = t.dataset.s;
@@ -201,6 +227,7 @@
         if (t.dataset.col) v = v || null;
         if (k === 'boxMean') v = v === 'true' ? true : v === 'false' ? false : v;
         if (k === 'points' && v === 'false') v = false;
+        if (k === 'layer') { v = +v; if (v > 0 && /y3|y4/.test(s.yaxis || '')) s.yaxis = 'y'; }
         if (k === 'rowFrom' || k === 'rowTo') {
           const f = pane.querySelector('[data-s="rowFrom"]').value, to = pane.querySelector('[data-s="rowTo"]').value;
           s.rows = f || to ? [f ? +f - 1 : 0, to ? +to - 1 : 1e9] : null;
@@ -208,7 +235,7 @@
         App.changed('graph', gr.id);
         App.emit('objects');
         if (k === 'type') renderPane();
-        if (k === 'color' || k === 'name' || k === 'type' || k === 'y') renderTree();
+        if (k === 'color' || k === 'name' || k === 'type' || k === 'y' || k === 'layer') renderTree();
       }
     };
     pane.addEventListener('change', onEdit);
