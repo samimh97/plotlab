@@ -406,12 +406,12 @@
       { label: 'Mathematics', sub: [{ label: 'Differentiate', cmd: () => App.analysisDialog('differentiate') }, { label: 'Integrate', cmd: () => App.analysisDialog('integrate') },
                                     { label: 'Interpolate/Extrapolate...', cmd: () => App.analysisDialog('interpolate') }, { label: 'Normalize Columns', cmd: Col.normalize, disabled: () => !isBook() }] },
       { label: 'Signal Processing', sub: [{ label: 'Smoothing...', cmd: () => App.analysisDialog('smooth') }, { label: 'FFT...', cmd: () => App.analysisDialog('fft') }] },
-      { label: 'Peaks and Baseline', sub: [{ label: 'Find Peaks...', cmd: () => App.analysisDialog('peaks') }] }, '-',
+      { label: 'Peaks and Baseline', sub: [{ label: 'Find Peaks...', cmd: () => App.analysisDialog('peaks') }].concat(App.peakMenuItems ? App.peakMenuItems() : []) }, '-',
       { label: 'Fitting', sub: [
         { label: 'Linear Fit', icon: 'fit', cmd: () => Graph.quickFit('linear') },
         { label: 'Polynomial Fit', sub: [{ label: '2nd order', cmd: () => Graph.quickFit('poly2') }, { label: '3rd order', cmd: () => Graph.quickFit('poly3') }] },
         { label: 'Exponential Fit', cmd: () => Graph.quickFit('expdecay') }, { label: 'Gaussian Fit', cmd: () => Graph.quickFit('gaussian') }, '-',
-        { label: 'Nonlinear Curve Fit...', icon: 'fit', cmd: () => App.fitDialog({}) }] }
+        { label: 'Nonlinear Curve Fit...', icon: 'fit', cmd: () => App.fitDialog({}) }].concat(App.fitMenuItems ? App.fitMenuItems() : []) }
     ] };
     const statistics = { label: 'Statistics', items: [
       { label: 'Descriptive Statistics', sub: [

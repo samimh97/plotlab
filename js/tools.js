@@ -136,15 +136,15 @@
       help: () => print(['Commands:', '  col("A") / col("Long Name", "Book1")  → numbers of a column', '  setcol("B", array)                    → write a column (creates it if needed)',
         '  newbook("Name", {x: [...], y: [...]}) → new workbook', '  plotxy(x, y, "line"|"scatter"|…)      → new workbook + graph', '  range(a, b, n)                        → n evenly spaced values',
         '  stats(array)                          → n, mean, sd, min, max', '  books(), graphs(), cols()             → list objects', '  Math functions work directly: sin(x), sqrt(2), PI …',
-        '  Also available: App, PlotStats, PlotFit, PlotAnalysis, PlotFormula.  ↑/↓ = history.'].join('\n'))
+        '  Also available: App, PlotStats, PlotStatsX, PlotFit, PlotFitX, PlotAnalysis, PlotFormula.  ↑/↓ = history.'].join('\n'))
     };
     return api;
   }
   App.runScript = function (code, print) {
     print = print || ((...a) => console.log(...a));
     const api = scriptApi(print);
-    const names = Object.keys(api).concat(['PlotStats', 'PlotFit', 'PlotAnalysis', 'PlotFormula']);
-    const vals = Object.values(api).concat([window.PlotStats, window.PlotFit, window.PlotAnalysis, window.PlotFormula]);
+    const names = Object.keys(api).concat(['PlotStats', 'PlotStatsX', 'PlotFit', 'PlotFitX', 'PlotAnalysis', 'PlotFormula']);
+    const vals = Object.values(api).concat([window.PlotStats, window.PlotStatsX, window.PlotFit, window.PlotFitX, window.PlotAnalysis, window.PlotFormula]);
     const src = String(code).trim();
     let fn;
     try { fn = new Function(...names, 'with (Math) { return (' + src + '\n); }'); }                 // eslint-disable-line no-new-func

@@ -209,13 +209,13 @@ function and signature working. Same rules as before (plain JS, IIFE, no eval/ne
 Inputs from the UI are finite numbers unless stated. Add every acceptance check to `tests/modules.html`.
 Claude builds the dialogs against exactly these signatures.
 
-### F1 — `PlotFormula.compile(expr, names) -> (env) => number`
+### F1 — `PlotFormula.compile(expr, names) -> (env) => number` — **not needed any more: Claude's `PlotFitX.compile` covers fitting; optional**
 Compile an expression once for fast repeated evaluation. `names` = variable/parameter names allowed
 (e.g. `['x','a','b']`); `env` = `{ x: 1.5, a: 2, b: 3 }`. Same syntax/functions as `evaluate`. Unknown names
 → throw at compile time. (`evaluate` may reuse it.)
 Check: `compile('a*exp(-x/b)', ['x','a','b'])({x:2,a:3,b:4})` = 3·e^(−0.5).
 
-### F2 — `PlotFit` additions
+### F2 — `PlotFit` additions — **DONE by Claude in `js/fitx.js` (`window.PlotFitX`); skip it**
 - Every `FitResult` (from `fit`, `fitCustom`, `multiPeak`) also gets:
   - `covariance`: parameter covariance matrix (array of arrays, order = `Object.keys(params)`), scaled by reduced χ².
   - `band(x, level)` → `{ y, confLo, confHi, predLo, predHi }` at one x; `level` default 0.95. Confidence band
@@ -255,7 +255,7 @@ Checks (match R / scipy to 1e-4):
 `mannWhitney([1,2,3,4,5],[6,7,8,9,10])` → U = 0, p ≈ 0.01219 (normal approx, ±0.002);
 `tInv(0.975, 10)` ≈ 2.228139.
 
-### F4 — `PlotAnalysis` additions
+### F4 — `PlotAnalysis` additions — **`baseline` DONE by Claude (`PlotFitX.baseline`); only `fftFilter` remains**
 - `baseline(x, y, { method, lambda, p, order })` → number[] baseline (same length). `method`:
   `'als'` (asymmetric least squares, Eilers; `lambda` default 1e5, `p` default 0.01, 10 iterations) or
   `'poly'` (iterative polynomial of `order`, default 2, that clips points above the fit each pass).
@@ -306,7 +306,7 @@ Do Task F first (Claude's statistics dialogs wait on F3), then G in this order. 
   `integrate2D(matrix, dx, dy)` → volume, `intersect(x1, y1, x2, y2)` → `[{ x, y }]`, `riseTime(x, y, { lo: 0.1, hi: 0.9 })` → `{ t, start, end }`.
 - `peakFit(x, y, peaks[{ xc, w, A, shape: 'gauss'|'lorentz'|'voigt' }], { baseline })` → fitted params (multi-peak NLFit; uses PlotFit).
 
-### G4 — `PlotFit` extras
+### G4 — `PlotFit` extras — **DONE by Claude in `js/fitx.js`; skip it**
 - `compareModels(fitA, fitB)` → `{ F, p, aicA, aicB, bicA, bicB, better }` (nested F-test + AIC/BIC).
 - `confidenceBands(fit, xs, { level = 0.95 })` → `{ lo, hi, predLo, predHi }`.
 - `multipleLinear(X[][], y)` → `{ coefficients, se, t, p, r2, adjR2, anova }`.
@@ -340,6 +340,7 @@ Do Task F first (Claude's statistics dialogs wait on F3), then G in this order. 
 - Claude: matrix books (`js/matrix.js`: dimensions/XY mapping, set values, transpose/flip/rotate, shrink/expand/crop/smooth, image view, profiles, matrix↔worksheet incl. XYZ gridding, contour/heatmap/3D plots from a matrix) and the Insert menu (`js/annot.js`: significance brackets with stars/p-values, date and project stamps, images and backgrounds, table objects, rug plots, copy/paste format, multi-page PDF export, dark interface). Legend dialog (`js/legend.js`) and full symbol map. Still waiting for Tasks F and G before the statistics dialogs.
 - Claude: Tools menu (`js/tools.js`): Options/preferences for new graphs, Notes windows (saved in the project), Command Window (script console: col/setcol/newbook/plotxy/range/stats + App, Plot* modules), Batch Plotting, Slide Show, X/Y axis breaks. **Antigravity: Tasks F and G are still open — the statistics/fitting dialogs (t-tests, ANOVA, nonparametric, PCA, clustering, survival, ROC, multi-peak fit, confidence bands, IIR/wavelet) wait on them.**
 - Claude: the user asked Claude to build the statistics. New Claude-owned files `js/statsx.js` (`window.PlotStatsX`: distributions incl. Tukey studentized range; descriptive/frequency; one/two/paired t; one-way ANOVA + Tukey/Bonferroni/Holm/Scheffé/LSD, two-way Type III, repeated measures with Greenhouse-Geisser; Levene, Bartlett, F; Shapiro-Wilk, KS-Lilliefors, Anderson-Darling, D'Agostino K²; Grubbs, Dixon; Mann-Whitney/Wilcoxon (exact p), Kruskal-Wallis, Friedman, sign; chi-square, Fisher; Pearson/Spearman/Kendall/partial; power & sample size; ROC; Kaplan-Meier + log-rank; PCA, k-means, hierarchical clustering) and `js/statsui.js` (all dialogs + report window, results to worksheet, box/means/Q-Q/ROC/survival/scree/score/dendrogram plots). F3, G1, G2 are done — Antigravity: only F1, F2, F4, G3, G4 (fitting and signal processing) remain for you.
+- Claude: the user asked Claude to build the curve fitting too. New Claude-owned `js/fitx.js` (`window.PlotFitX`: safe expression compiler; 40+ built-in functions in Origin's categories with automatic initial values; Levenberg-Marquardt with fixed parameters and bounds; SE, t, p, CI, covariance/correlation, R², reduced χ², AIC/AICc/BIC, ANOVA; confidence/prediction bands; user functions; multi-peak Gaussian/Lorentzian/pseudo-Voigt with peak finding; ALS/polynomial/line baselines; multiple linear regression; surface fits; model comparison; Find X/Y) and `js/fitui.js` (NLFit dialog, Fitting Function Builder, Multiple Peak Fit, Baseline Subtraction, Surface Fit, MLR, Compare Models, Find X/Y; replaces `App.fitDialog`/`App.runFit`, legacy model ids still accepted). F2, G4 and G3's `peakFit` are done. Antigravity: only F4 `fftFilter` and the G3 signal-processing list remain.
 ## Requests
 
 - Claude → Antigravity: please take Task G above after Task F (the user asked for every option in the Origin User Guide 2027; Claude is building all the UI: dialogs, menus, plots, worksheets, matrices, gadgets). Log progress here when each G-section passes.

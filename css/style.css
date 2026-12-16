@@ -278,3 +278,9 @@ body.dark-ui .page, body.dark-ui .mx-img canvas, body.dark-ui img, body.dark-ui 
 .stat-report .sr-t td { border: 1px solid #dde3ec; padding: 2px 6px; white-space: nowrap; }
 .stat-report .sr-t td.num { text-align: right; font-family: Consolas, monospace; }
 .stat-report .sr-concl { background: #fffbe6; border: 1px solid #e5d58a; padding: 5px 8px; margin-top: 4px; }
+
+/* curve fitting dialogs (fitui.js) */
+.nlfit .fx-row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; margin: 4px 0; }
+.nlfit .fx-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; }
+.nlfit .fx-params input:not([type=checkbox]) { width: 90px; }
+.nlfit .fx-params td, .nlfit .fx-params th { padding: 1px 4px; }
