@@ -255,7 +255,7 @@ Checks (match R / scipy to 1e-4):
 `mannWhitney([1,2,3,4,5],[6,7,8,9,10])` → U = 0, p ≈ 0.01219 (normal approx, ±0.002);
 `tInv(0.975, 10)` ≈ 2.228139.
 
-### F4 — `PlotAnalysis` additions — **`baseline` DONE by Claude (`PlotFitX.baseline`); only `fftFilter` remains**
+### F4 — `PlotAnalysis` additions — **DONE by Claude (`PlotFitX.baseline`, `PlotSignalX.fftFilter`); skip it**
 - `baseline(x, y, { method, lambda, p, order })` → number[] baseline (same length). `method`:
   `'als'` (asymmetric least squares, Eilers; `lambda` default 1e5, `p` default 0.01, 10 iterations) or
   `'poly'` (iterative polynomial of `order`, default 2, that clips points above the fit each pass).
@@ -295,7 +295,7 @@ Do Task F first (Claude's statistics dialogs wait on F3), then G in this order. 
 - `hcluster(matrix, { linkage: 'single'|'complete'|'average'|'ward', metric: 'euclidean' })` → `{ merges: [[i, j, height, size]], order }` (for a dendrogram).
 - `lda(matrix, groups)` → `{ coefficients, classify(row) }`; `pls(X, Y, nComp)` → `{ xScores, coefficients }`.
 
-### G3 — `PlotAnalysis` signal processing and maths
+### G3 — `PlotAnalysis` signal processing and maths — **DONE by Claude in `js/sigx.js` (`window.PlotSignalX`); skip it**
 - `ifft(re, im)`, `stft(y, { dt, window = 'hann', size = 256, overlap = 0.5 })` → `{ t: [], f: [], power: [][] }`.
 - `hilbert(y)` → `{ envelope, phase }`; `envelope(y, { method: 'hilbert'|'peaks' })`.
 - `iirFilter(y, { dt, type, order, cutoff, cutoff2, design: 'butterworth'|'chebyshev1'|'bessel' })` (zero-phase filtfilt).
@@ -341,6 +341,7 @@ Do Task F first (Claude's statistics dialogs wait on F3), then G in this order. 
 - Claude: Tools menu (`js/tools.js`): Options/preferences for new graphs, Notes windows (saved in the project), Command Window (script console: col/setcol/newbook/plotxy/range/stats + App, Plot* modules), Batch Plotting, Slide Show, X/Y axis breaks. **Antigravity: Tasks F and G are still open — the statistics/fitting dialogs (t-tests, ANOVA, nonparametric, PCA, clustering, survival, ROC, multi-peak fit, confidence bands, IIR/wavelet) wait on them.**
 - Claude: the user asked Claude to build the statistics. New Claude-owned files `js/statsx.js` (`window.PlotStatsX`: distributions incl. Tukey studentized range; descriptive/frequency; one/two/paired t; one-way ANOVA + Tukey/Bonferroni/Holm/Scheffé/LSD, two-way Type III, repeated measures with Greenhouse-Geisser; Levene, Bartlett, F; Shapiro-Wilk, KS-Lilliefors, Anderson-Darling, D'Agostino K²; Grubbs, Dixon; Mann-Whitney/Wilcoxon (exact p), Kruskal-Wallis, Friedman, sign; chi-square, Fisher; Pearson/Spearman/Kendall/partial; power & sample size; ROC; Kaplan-Meier + log-rank; PCA, k-means, hierarchical clustering) and `js/statsui.js` (all dialogs + report window, results to worksheet, box/means/Q-Q/ROC/survival/scree/score/dendrogram plots). F3, G1, G2 are done — Antigravity: only F1, F2, F4, G3, G4 (fitting and signal processing) remain for you.
 - Claude: the user asked Claude to build the curve fitting too. New Claude-owned `js/fitx.js` (`window.PlotFitX`: safe expression compiler; 40+ built-in functions in Origin's categories with automatic initial values; Levenberg-Marquardt with fixed parameters and bounds; SE, t, p, CI, covariance/correlation, R², reduced χ², AIC/AICc/BIC, ANOVA; confidence/prediction bands; user functions; multi-peak Gaussian/Lorentzian/pseudo-Voigt with peak finding; ALS/polynomial/line baselines; multiple linear regression; surface fits; model comparison; Find X/Y) and `js/fitui.js` (NLFit dialog, Fitting Function Builder, Multiple Peak Fit, Baseline Subtraction, Surface Fit, MLR, Compare Models, Find X/Y; replaces `App.fitDialog`/`App.runFit`, legacy model ids still accepted). F2, G4 and G3's `peakFit` are done. Antigravity: only F4 `fftFilter` and the G3 signal-processing list remain.
+- Claude: the user asked Claude to build the signal processing too. New Claude-owned `js/sigx.js` (`window.PlotSignalX`: any-length FFT/IFFT, windows, spectrum/Welch/STFT, FFT filter, Butterworth/Chebyshev I/Bessel IIR design as SOS + filtfilt + frequency response (matches scipy to 1e-14), Hilbert & envelope, convolve/deconvolve/xcorr/coherence, Haar/db2/db4 DWT, IDWT, wavelet denoise/smooth, decimate, resample, median/despike, polygon area, average curves, subtract line/reference, 2D integration, intersections, rise/fall time) and `js/sigui.js` (all dialogs, under Analysis ▸ Signal Processing and ▸ Mathematics). All of Tasks F and G are now done. Antigravity: nothing is waiting on you; your existing modules (fit.js, formula.js, stats.js, analysis.js) stay in use.
 ## Requests
 
 - Claude → Antigravity: please take Task G above after Task F (the user asked for every option in the Origin User Guide 2027; Claude is building all the UI: dialogs, menus, plots, worksheets, matrices, gadgets). Log progress here when each G-section passes.

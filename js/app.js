@@ -404,8 +404,8 @@
     ] };
     const analysis = { label: 'Analysis', items: [
       { label: 'Mathematics', sub: [{ label: 'Differentiate', cmd: () => App.analysisDialog('differentiate') }, { label: 'Integrate', cmd: () => App.analysisDialog('integrate') },
-                                    { label: 'Interpolate/Extrapolate...', cmd: () => App.analysisDialog('interpolate') }, { label: 'Normalize Columns', cmd: Col.normalize, disabled: () => !isBook() }] },
-      { label: 'Signal Processing', sub: [{ label: 'Smoothing...', cmd: () => App.analysisDialog('smooth') }, { label: 'FFT...', cmd: () => App.analysisDialog('fft') }] },
+                                    { label: 'Interpolate/Extrapolate...', cmd: () => App.analysisDialog('interpolate') }, { label: 'Normalize Columns', cmd: Col.normalize, disabled: () => !isBook() }].concat(App.mathMenuItems ? App.mathMenuItems() : []) },
+      { label: 'Signal Processing', sub: [{ label: 'Smoothing...', cmd: () => App.analysisDialog('smooth') }, { label: 'FFT...', cmd: () => App.analysisDialog('fft') }].concat(App.signalMenuItems ? App.signalMenuItems() : []) },
       { label: 'Peaks and Baseline', sub: [{ label: 'Find Peaks...', cmd: () => App.analysisDialog('peaks') }].concat(App.peakMenuItems ? App.peakMenuItems() : []) }, '-',
       { label: 'Fitting', sub: [
         { label: 'Linear Fit', icon: 'fit', cmd: () => Graph.quickFit('linear') },
