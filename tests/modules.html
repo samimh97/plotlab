@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PlotLab — Module Tests</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; margin: 24px auto; max-width: 900px; padding: 0 16px; color: #1f2328; background: #fff; }
+  h1 { margin: 0 0 8px; font-size: 22px; }
+  #summary { padding: 10px 14px; border-radius: 6px; font-weight: 600; margin-bottom: 18px; }
+  #summary.pass { background: #dafbe1; color: #116329; border: 1px solid #82e596; }
+  #summary.fail { background: #ffebe9; color: #82071e; border: 1px solid #ff8182; }
+  h2 { font-size: 16px; margin: 20px 0 8px; border-bottom: 1px solid #d0d7de; padding-bottom: 4px; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  li { padding: 6px 10px; border-bottom: 1px solid #f0f2f4; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; display: flex; gap: 10px; align-items: baseline; }
+  .badge { font-weight: 700; min-width: 44px; display: inline-block; }
+  .PASS .badge { color: #1a7f37; }
+  .FAIL .badge { color: #cf222e; }
+  .detail { color: #57606a; font-size: 12px; }
+</style>
+</head>
+<body>
+<h1>PlotLab Module Tests</h1>
+<div id="summary">Running…</div>
+<div id="results"></div>
+
+<script src="../js/stats.js"></script>
+<script src="../js/formula.js"></script>
+<script src="../js/fit.js"></script>
+<script src="../js/analysis.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  const groups = [];
+  let currentGroup = null;
+  let passed = 0;
+  let failed = 0;
+
+  function suite(name, fn) {
+    currentGroup = { name, checks: [] };
+    groups.push(currentGroup);
+    fn();
+  }
+
+  function test(name, fn) {
+    try {
+      fn();
+      passed++;
+      currentGroup.checks.push({ name, ok: true });
+    } catch (err) {
+      failed++;
+      currentGroup.checks.push({ name, ok: false, err: err && err.message ? err.message : String(err) });
+    }
+  }
+
+  function assert(cond, msg) {
+    if (!cond) throw new Error(msg || 'Assertion failed');
+  }
+
+  function assertClose(actual, expected, tol, label) {
+    if (!Number.isFinite(actual) || Math.abs(actual - expected) > tol) {
+      throw new Error(`${label || 'value'}: expected ${expected} ± ${tol}, got ${actual}`);
+    }
+  }
+
+  function assertArrayClose(actual, expected, tol, label) {
+    assert(Array.isArray(actual), `${label || 'result'} is not an array`);
+    assert(actual.length === expected.length, `${label || 'length'}: expected ${expected.length}, got ${actual.length}`);
+    for (let i = 0; i < expected.length; i++) {
+      if (Number.isNaN(expected[i])) {
+        assert(Number.isNaN(actual[i]), `${label}[${i}]: expected NaN, got ${actual[i]}`);
+      } else {
+        assertClose(actual[i], expected[i], tol, `${label}[${i}]`);
+      }
+    }
+  }
+
+  function assertThrows(fn, substr, label) {
+    let threw = false;
+    try {
+      fn();
+    } catch (err) {
+      threw = true;
+      assert(err instanceof Error, `${label}: expected Error instance`);
+      if (substr) {
+        assert(err.message.includes(substr), `${label}: expected message containing "${substr}", got "${err.message}"`);
+      }
+    }
+    assert(threw, `${label || 'call'}: expected to throw`);
+  }
+
+  /* ==================== Task A: PlotFit ==================== */
+  suite('Task A — PlotFit (js/fit.js)', () => {
+    test('models catalog has all 10 required models with expected params', () => {
+      const expected = {
+        linear: ['a', 'b'],
+        poly2: ['a', 'b', 'c'],
+        poly3: ['a', 'b', 'c', 'd'],
+        exponential: ['A', 'B'],
+        expdecay: ['y0', 'A', 't'],
+        power: ['A', 'B'],
+        log: ['a', 'b'],
+        gaussian: ['y0', 'A', 'xc', 'w'],
+        lorentzian: ['y0', 'A', 'xc', 'w'],
+        boltzmann: ['A1', 'A2', 'x0', 'dx']
+      };
+      for (const [id, params] of Object.entries(expected)) {
+        const m = PlotFit.models[id];
+        assert(m && m.label && m.equation, `missing model ${id}`);
+        assert(JSON.stringify(m.params) === JSON.stringify(params), `bad params for ${id}`);
+      }
+    });
+
+    test('Acceptance: linear [0,1,2,3] -> [1,3,5,7] gives a=1, b=2, r2=1 (to 1e-9)', () => {
+      const r = PlotFit.fit('linear', [0, 1, 2, 3], [1, 3, 5, 7]);
+      assertClose(r.params.a, 1, 1e-9, 'a');
+      assertClose(r.params.b, 2, 1e-9, 'b');
+      assertClose(r.r2, 1, 1e-9, 'r2');
+      assert(r.n === 4 && r.dof === 2, 'n/dof mismatch');
+      assertClose(r.predict(5), 11, 1e-9, 'predict(5)');
+    });
+
+    test('Acceptance: gaussian y = 2 + 5*exp(-(x-3)^2/(2*0.8^2)) on x=0..6 step 0.1, no initial', () => {
+      const x = [], y = [];
+      for (let i = 0; i <= 60; i++) {
+        const xi = i * 0.1;
+        x.push(xi);
+        y.push(2 + 5 * Math.exp(-((xi - 3) ** 2) / (2 * 0.8 * 0.8)));
+      }
+      const r = PlotFit.fit('gaussian', x, y);
+      assertClose(r.params.y0, 2, 1e-4, 'y0');
+      assertClose(r.params.A, 5, 1e-4, 'A');
+      assertClose(r.params.xc, 3, 1e-4, 'xc');
+      assertClose(r.params.w, 0.8, 1e-4, 'w');
+      assertClose(r.r2, 1, 1e-8, 'r2');
+      assertClose(r.predict(3), 7, 1e-4, 'predict(3)');
+    });
+
+    test('Acceptance: expdecay y = 1 + 4*exp(-x/2) on x=0..10, no initial', () => {
+      const x = [], y = [];
+      for (let i = 0; i <= 50; i++) {
+        const xi = i * 0.2;
+        x.push(xi);
+        y.push(1 + 4 * Math.exp(-xi / 2));
+      }
+      const r = PlotFit.fit('expdecay', x, y);
+      assertClose(r.params.y0, 1, 1e-4, 'y0');
+      assertClose(r.params.A, 4, 1e-4, 'A');
+      assertClose(r.params.t, 2, 1e-4, 't');
+      assertClose(r.r2, 1, 1e-8, 'r2');
+    });
+
+    test('poly2 & poly3 exact recovery (including large x offset)', () => {
+      const x2 = [1000, 1001, 1002, 1003, 1004];
+      const y2 = x2.map((v) => 3 - 2 * (v - 1000) + 0.5 * (v - 1000) ** 2);
+      const r2 = PlotFit.fit('poly2', x2, y2);
+      assertClose(r2.predict(1002.5), 3 - 2 * 2.5 + 0.5 * 6.25, 1e-6, 'poly2 predict');
+      assertClose(r2.r2, 1, 1e-9, 'poly2 r2');
+
+      const x3 = [-2, -1, 0, 1, 2, 3];
+      const y3 = x3.map((v) => 1 - 2 * v + 3 * v * v - 0.5 * v * v * v);
+      const r3 = PlotFit.fit('poly3', x3, y3);
+      assertClose(r3.params.a, 1, 1e-8, 'a');
+      assertClose(r3.params.b, -2, 1e-8, 'b');
+      assertClose(r3.params.c, 3, 1e-8, 'c');
+      assertClose(r3.params.d, -0.5, 1e-8, 'd');
+    });
+
+    test('exponential, power, log, lorentzian, boltzmann automatic fits', () => {
+      // exponential
+      const xe = [0, 1, 2, 3, 4];
+      const ye = xe.map((v) => 2.5 * Math.exp(0.4 * v));
+      const re = PlotFit.fit('exponential', xe, ye);
+      assertClose(re.params.A, 2.5, 1e-4, 'exp A');
+      assertClose(re.params.B, 0.4, 1e-4, 'exp B');
+
+      // power
+      const xp = [1, 2, 3, 4, 5];
+      const yp = xp.map((v) => 3 * Math.pow(v, 1.5));
+      const rp = PlotFit.fit('power', xp, yp);
+      assertClose(rp.params.A, 3, 1e-4, 'power A');
+      assertClose(rp.params.B, 1.5, 1e-4, 'power B');
+
+      // log
+      const xl = [1, 2, 4, 8, 16];
+      const yl = xl.map((v) => -1.5 + 2.2 * Math.log(v));
+      const rl = PlotFit.fit('log', xl, yl);
+      assertClose(rl.params.a, -1.5, 1e-8, 'log a');
+      assertClose(rl.params.b, 2.2, 1e-8, 'log b');
+
+      // lorentzian
+      const xlor = [], ylor = [];
+      for (let i = 0; i <= 60; i++) {
+        const v = i * 0.2;
+        xlor.push(v);
+        ylor.push(0.5 + (2 * 8 / Math.PI) * (1.6 / (4 * (v - 6) ** 2 + 1.6 ** 2)));
+      }
+      const rlor = PlotFit.fit('lorentzian', xlor, ylor);
+      assertClose(rlor.params.y0, 0.5, 1e-4, 'lor y0');
+      assertClose(rlor.params.A, 8, 1e-4, 'lor A');
+      assertClose(rlor.params.xc, 6, 1e-4, 'lor xc');
+      assertClose(rlor.params.w, 1.6, 1e-4, 'lor w');
+
+      // boltzmann
+      const xb = [], yb = [];
+      for (let i = 0; i <= 50; i++) {
+        const v = i * 0.2;
+        xb.push(v);
+        yb.push(10 + (2 - 10) / (1 + Math.exp((v - 5) / 0.7)));
+      }
+      const rbol = PlotFit.fit('boltzmann', xb, yb);
+      assertClose(rbol.params.A1, 2, 1e-4, 'bol A1');
+      assertClose(rbol.params.A2, 10, 1e-4, 'bol A2');
+      assertClose(rbol.params.x0, 5, 1e-4, 'bol x0');
+      assertClose(rbol.params.dx, 0.7, 1e-4, 'bol dx');
+    });
+
+    test('drops non-finite pairs, supports weights, computes standard errors & chiSq', () => {
+      const x = [0, 1, 2, 3, NaN, 4];
+      const y = [1, 3.1, 4.9, 7.2, 100, Infinity];
+      const w = [1, 1, 1, 1, 1, 1];
+      const r = PlotFit.fit('linear', x, y, { weights: w });
+      assert(r.n === 4 && r.dof === 2, 'should drop NaN/Infinity pairs');
+      assert(Number.isFinite(r.errors.a) && r.errors.a > 0, 'standard error for a');
+      assert(Number.isFinite(r.errors.b) && r.errors.b > 0, 'standard error for b');
+      assert(Number.isFinite(r.chiSq) && r.chiSq > 0, 'reduced chiSq');
+      assert(r.adjR2 <= r.r2, 'adjR2 <= r2');
+    });
+
+    test('throws on insufficient points, unknown model, or non-convergence', () => {
+      assertThrows(() => PlotFit.fit('poly2', [1, 2], [1, 4]), 'Not enough', 'too few points');
+      assertThrows(() => PlotFit.fit('bogus', [1, 2], [1, 2]), 'Unknown', 'unknown model');
+      assertThrows(
+        () => PlotFit.fit('gaussian', [0, 1, 2, 3, 4, 5], [1, 2, 5, 2, 1, 1], { initial: { y0: 0, A: 1, xc: 100, w: 0.1 }, maxIter: 1 }),
+        'converge',
+        'maxIter=1 fails to converge'
+      );
+    });
+  });
+
+  /* ==================== Task B: PlotFormula ==================== */
+  suite('Task B — PlotFormula (js/formula.js)', () => {
+    const ctx = { columns: { A: [1, 2, 3], B: [4, 5, 6], AA: [10, 20, 30] }, rowCount: 3 };
+
+    test('Acceptance: A + B -> [5, 7, 9]', () => {
+      assertArrayClose(PlotFormula.evaluate('A + B', ctx), [5, 7, 9], 1e-12, 'A+B');
+    });
+
+    test('Acceptance: 2^3^2 -> [512, 512, 512] (right-associative)', () => {
+      assertArrayClose(PlotFormula.evaluate('2^3^2', ctx), [512, 512, 512], 1e-12, '2^3^2');
+    });
+
+    test('Acceptance: -A^2 -> [-1, -4, -9]', () => {
+      assertArrayClose(PlotFormula.evaluate('-A^2', ctx), [-1, -4, -9], 1e-12, '-A^2');
+    });
+
+    test('Acceptance: col(B)/i -> [4, 2.5, 2]', () => {
+      assertArrayClose(PlotFormula.evaluate('col(B)/i', ctx), [4, 2.5, 2], 1e-12, 'col(B)/i');
+    });
+
+    test('Acceptance: sqrt(-1) -> [NaN, NaN, NaN] (no throw)', () => {
+      assertArrayClose(PlotFormula.evaluate('sqrt(-1)', ctx), [NaN, NaN, NaN], 1e-12, 'sqrt(-1)');
+    });
+
+    test('Acceptance: A + -> throws', () => {
+      assertThrows(() => PlotFormula.evaluate('A +', ctx), '', 'syntax error A +');
+    });
+
+    test('Multi-letter columns, sci notation, constants pi/e, and all built-in functions', () => {
+      assertArrayClose(PlotFormula.evaluate('col(AA) * 1.5e-1 + AA', ctx), [11.5, 23, 34.5], 1e-12, 'AA sci');
+      assertArrayClose(PlotFormula.evaluate('pi + e - pi', ctx), [Math.E, Math.E, Math.E], 1e-12, 'pi/e');
+      assertArrayClose(PlotFormula.evaluate('2^-2', ctx), [0.25, 0.25, 0.25], 1e-12, '2^-2');
+      assertArrayClose(
+        PlotFormula.evaluate('sin(0) + cos(0) + tan(0) + asin(0) + acos(1) + atan(0) + abs(-2) + exp(0) + ln(e) + log(100)', ctx),
+        [7, 7, 7],
+        1e-12,
+        'trig/exp/log'
+      );
+      assertArrayClose(
+        PlotFormula.evaluate('floor(1.9) + ceil(1.1) + round(1.6) + min(A, B) + max(A, B) + pow(2, A)', ctx),
+        [1 + 2 + 2 + 1 + 4 + 2, 1 + 2 + 2 + 2 + 5 + 4, 1 + 2 + 2 + 3 + 6 + 8],
+        1e-12,
+        'rounding/min/max/pow'
+      );
+    });
+
+    test('Unknown column/function/syntax throws readable Error', () => {
+      assertThrows(() => PlotFormula.evaluate('Q + 1', ctx), 'Unknown column "Q"', 'unknown col Q');
+      assertThrows(() => PlotFormula.evaluate('col(Q)', ctx), 'Unknown column "Q"', 'unknown col(Q)');
+      assertThrows(() => PlotFormula.evaluate('foo(A)', ctx), 'Unknown function', 'unknown fn');
+      assertThrows(() => PlotFormula.evaluate('(A + B', ctx), 'parenthesis', 'unclosed paren');
+    });
+  });
+
+  /* ==================== Task C: PlotStats ==================== */
+  suite('Task C — PlotStats (js/stats.js)', () => {
+    test('Acceptance: describe([1,2,3,4,NaN])', () => {
+      const s = PlotStats.describe([1, 2, 3, 4, NaN]);
+      assert(s.n === 4, `n expected 4, got ${s.n}`);
+      assert(s.missing === 1, `missing expected 1, got ${s.missing}`);
+      assertClose(s.sum, 10, 1e-12, 'sum');
+      assertClose(s.mean, 2.5, 1e-12, 'mean');
+      assertClose(s.median, 2.5, 1e-12, 'median');
+      assertClose(s.q1, 1.75, 1e-12, 'q1');
+      assertClose(s.q3, 3.25, 1e-12, 'q3');
+      assertClose(s.variance, 5 / 3, 1e-12, 'variance');
+      assertClose(s.sd, Math.sqrt(5 / 3), 1e-6, 'sd');
+      assertClose(s.se, Math.sqrt(5 / 3) / 2, 1e-6, 'se');
+      assertClose(s.min, 1, 1e-12, 'min');
+      assertClose(s.max, 4, 1e-12, 'max');
+      assertClose(s.range, 3, 1e-12, 'range');
+    });
+
+    test('n = 0 returns all numeric fields NaN and missing count', () => {
+      const s = PlotStats.describe([NaN, null, Infinity, -Infinity]);
+      assert(s.n === 0 && s.missing === 4, 'n/missing for empty');
+      ['sum', 'mean', 'sd', 'se', 'variance', 'min', 'max', 'range', 'median', 'q1', 'q3'].forEach((k) => {
+        assert(Number.isNaN(s[k]), `${k} expected NaN, got ${s[k]}`);
+      });
+    });
+
+    test('n = 1 returns value for location stats and NaN for sd/se/variance', () => {
+      const s = PlotStats.describe([42]);
+      assert(s.n === 1 && s.missing === 0, 'n/missing for single');
+      assertClose(s.mean, 42, 1e-12, 'mean');
+      assertClose(s.median, 42, 1e-12, 'median');
+      assertClose(s.q1, 42, 1e-12, 'q1');
+      assertClose(s.q3, 42, 1e-12, 'q3');
+      assertClose(s.range, 0, 1e-12, 'range');
+      assert(Number.isNaN(s.sd) && Number.isNaN(s.se) && Number.isNaN(s.variance), 'sd/se/variance NaN for n=1');
+    });
+  });
+
+  /* ==================== Task E: PlotAnalysis ==================== */
+  suite('Task E — PlotAnalysis (js/analysis.js)', () => {
+    test('Acceptance: smooth([1,1,1,1,1,1,1], savgol points=5 order=2) -> all 1', () => {
+      assertArrayClose(
+        PlotAnalysis.smooth([1, 1, 1, 1, 1, 1, 1], { method: 'savgol', points: 5, order: 2 }),
+        [1, 1, 1, 1, 1, 1, 1],
+        1e-12,
+        'savgol constant'
+      );
+    });
+
+    test('Acceptance: Savitzky-Golay order=2 reproduces y = x^2 (x=0..20) to 1e-9 incl. ends', () => {
+      const y = [];
+      for (let x = 0; x <= 20; x++) y.push(x * x);
+      const sm = PlotAnalysis.smooth(y, { method: 'savgol', points: 5, order: 2 });
+      assertArrayClose(sm, y, 1e-9, 'savgol quadratic');
+    });
+
+    test('smooth adjacent & median, even points rounded up, points > length throws', () => {
+      assertArrayClose(
+        PlotAnalysis.smooth([1, 2, 100, 4, 5], { method: 'median', points: 3 }),
+        [1.5, 2, 4, 5, 4.5],
+        1e-12,
+        'median'
+      );
+      assertArrayClose(
+        PlotAnalysis.smooth([0, 3, 6, 9, 12], { method: 'adjacent', points: 3 }),
+        [1.5, 3, 6, 9, 10.5],
+        1e-12,
+        'adjacent'
+      );
+      // Even points (4 -> 5) works on length 5, throws on length 4
+      assert(PlotAnalysis.smooth([1, 2, 3, 4, 5], { method: 'adjacent', points: 4 }).length === 5, 'even points 4->5');
+      assertThrows(() => PlotAnalysis.smooth([1, 2, 3, 4], { method: 'adjacent', points: 4 }), 'exceed', 'even 4->5 > len 4');
+    });
+
+    test('Acceptance: differentiate([0,1,2,3,4], [0,1,4,9,16]) -> [1,2,4,6,7]', () => {
+      assertArrayClose(
+        PlotAnalysis.differentiate([0, 1, 2, 3, 4], [0, 1, 4, 9, 16]),
+        [1, 2, 4, 6, 7],
+        1e-12,
+        'differentiate'
+      );
+    });
+
+    test('Acceptance: integrate([0,1,2], [0,1,2]) -> area=2, cumulative=[0,0.5,2]', () => {
+      const res = PlotAnalysis.integrate([0, 1, 2], [0, 1, 2]);
+      assertClose(res.area, 2, 1e-12, 'area');
+      assertArrayClose(res.cumulative, [0, 0.5, 2], 1e-12, 'cumulative');
+    });
+
+    test('Acceptance: interpolate linear [0,1,2]->[0,10,20] at [0.5,1.5,3] -> [5,15,30]', () => {
+      assertArrayClose(
+        PlotAnalysis.interpolate([0, 1, 2], [0, 10, 20], [0.5, 1.5, 3], { method: 'linear' }),
+        [5, 15, 30],
+        1e-12,
+        'linear interp'
+      );
+    });
+
+    test('Acceptance: interpolate spline through sin(x) (0..6 step 0.5) gives sin(2.25) to 1e-3', () => {
+      const x = [], y = [];
+      for (let i = 0; i <= 12; i++) {
+        const xi = i * 0.5;
+        x.push(xi);
+        y.push(Math.sin(xi));
+      }
+      const [val] = PlotAnalysis.interpolate(x, y, [2.25], { method: 'spline' });
+      assertClose(val, Math.sin(2.25), 1e-3, 'spline sin(2.25)');
+    });
+
+    test('Acceptance: fft of 3*sin(2*pi*5*t), dt=0.01, N=256, rect window', () => {
+      const dt = 0.01;
+      const N = 256;
+      const y = [];
+      for (let i = 0; i < N; i++) {
+        y.push(3 * Math.sin(2 * Math.PI * 5 * i * dt));
+      }
+      const res = PlotAnalysis.fft(y, { dt, window: 'rect' });
+      assert(res.freq.length === N / 2 + 1, 'one-sided length');
+      let maxIdx = 0;
+      for (let k = 1; k < res.amplitude.length; k++) {
+        if (res.amplitude[k] > res.amplitude[maxIdx]) maxIdx = k;
+      }
+      const df = 1 / (N * dt);
+      assert(Math.abs(res.freq[maxIdx] - 5) <= df + 1e-12, `peak freq ${res.freq[maxIdx]} not within one bin (${df}) of 5`);
+      assertClose(res.amplitude[maxIdx], 3, 0.3, 'peak amplitude within 10% of 3');
+      assertClose(res.power[maxIdx], res.amplitude[maxIdx] ** 2, 1e-12, 'power = amplitude^2');
+
+      // Exact integer-period sine with hanning window also recovers amplitude closely
+      const yExact = [];
+      for (let i = 0; i < N; i++) yExact.push(4 * Math.sin(2 * Math.PI * 8 * i / N));
+      const resH = PlotAnalysis.fft(yExact, { dt: 1 / N, window: 'hanning' });
+      assertClose(resH.freq[8], 8, 1e-9, 'hanning bin 8 freq');
+      assertClose(resH.amplitude[8], 4, 1e-3, 'hanning coherent amplitude');
+    });
+
+    test('Acceptance: findPeaks on two Gaussians at x=3 and x=7 (0..10 step 0.05)', () => {
+      const x = [], y = [];
+      for (let i = 0; i <= 200; i++) {
+        const xi = i * 0.05;
+        x.push(xi);
+        y.push(
+          2 * Math.exp(-((xi - 3) ** 2) / (2 * 0.4 ** 2)) +
+          1.5 * Math.exp(-((xi - 7) ** 2) / (2 * 0.5 ** 2))
+        );
+      }
+      const peaks = PlotAnalysis.findPeaks(x, y, { direction: 'max' });
+      assert(peaks.length === 2, `expected 2 peaks, got ${peaks.length}`);
+      assertClose(peaks[0].x, 3, 0.05, 'peak 0 x');
+      assertClose(peaks[1].x, 7, 0.05, 'peak 1 x');
+      assert(peaks[0].prominence > 1 && peaks[1].prominence > 1, 'prominence positive');
+    });
+
+    test('findPeaks min/both, minHeight, minDistance', () => {
+      const x = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+      const y = [0, 5, 1, 8, 2, -4, 3, 1, 0];
+      const mins = PlotAnalysis.findPeaks(x, y, { direction: 'min' });
+      assert(mins.some((p) => p.index === 5 && p.y === -4 && p.prominence > 0), 'detects minimum at x=5 with positive prominence');
+      const far = PlotAnalysis.findPeaks(x, y, { direction: 'max', minProminence: 0, minDistance: 4 });
+      // Indices 1 (prom 4), 3 (prom 8), 6 (prom 3): distances |1-3|=2<4 and |6-3|=3<4 -> only index 3 remains
+      assert(far.length === 1 && far[0].index === 3, `expected [3], got ${JSON.stringify(far)}`);
+    });
+
+    test('Acceptance: correlation linear +1 and -1 with spearman', () => {
+      const c1 = PlotAnalysis.correlation([1, 2, 3, 4], [2, 4, 6, 8]);
+      assertClose(c1.r, 1, 1e-12, 'r = 1');
+      assertClose(c1.r2, 1, 1e-12, 'r2 = 1');
+      assertClose(c1.spearman, 1, 1e-12, 'spearman = 1');
+      assert(c1.n === 4, 'n = 4');
+
+      const c2 = PlotAnalysis.correlation([1, 2, 3, 4], [4, 3, 2, 1]);
+      assertClose(c2.r, -1, 1e-12, 'r = -1');
+      assertClose(c2.spearman, -1, 1e-12, 'spearman = -1');
+
+      // Tied ranks check
+      const c3 = PlotAnalysis.correlation([1, 2, 2, 3], [10, 20, 20, 30]);
+      assertClose(c3.spearman, 1, 1e-12, 'spearman with ties');
+    });
+  });
+
+  /* ==================== Render results ==================== */
+  const summary = document.getElementById('summary');
+  summary.textContent = `${passed} passed, ${failed} failed (${passed + failed} total)`;
+  summary.className = failed === 0 ? 'pass' : 'fail';
+  document.title = `PlotLab Tests — ${passed} passed, ${failed} failed`;
+
+  const container = document.getElementById('results');
+  groups.forEach((g) => {
+    const h2 = document.createElement('h2');
+    h2.textContent = g.name;
+    container.appendChild(h2);
+    const ul = document.createElement('ul');
+    g.checks.forEach((c) => {
+      const li = document.createElement('li');
+      li.className = c.ok ? 'PASS' : 'FAIL';
+      const badge = document.createElement('span');
+      badge.className = 'badge';
+      badge.textContent = c.ok ? 'PASS' : 'FAIL';
+      const label = document.createElement('span');
+      label.textContent = c.name;
+      li.appendChild(badge);
+      li.appendChild(label);
+      if (!c.ok) {
+        const det = document.createElement('span');
+        det.className = 'detail';
+        det.textContent = `— ${c.err}`;
+        li.appendChild(det);
+      }
+      ul.appendChild(li);
+    });
+    container.appendChild(ul);
+  });
+})();
+</script>
+</body>
+</html>
