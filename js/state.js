@@ -35,7 +35,7 @@
   }
 
   function defaultGraph() {
-    return {
+    return withPrefs({
       title: '', titleSize: 18,
       xLabel: '', yLabel: '', y2Label: '',
       xType: 'linear', yType: 'linear', y2Type: 'linear',
@@ -53,8 +53,10 @@
       pageW: 640, pageH: 480, exportScale: 3,
       notes: [],                      // free text labels: {id, text, x, y, font, size, color, bold, italic, angle, bg, border}
       styles: {}                      // title / xTitle / yTitle / y2Title / xTicks / yTicks / y2Ticks / legend: {font, size, color, bold, italic}
-    };
+    });
   }
+  /** User preferences (Tools ▸ Options) override the built-in defaults of new graphs. */
+  function withPrefs(g) { const p = App.prefs && App.prefs.graph; return p ? Object.assign(g, JSON.parse(JSON.stringify(p))) : g; }
 
   function emptyProject() {
     return { name: 'UNTITLED', books: [], graphs: [], wins: {}, active: null, lastBook: null, zTop: 10 };

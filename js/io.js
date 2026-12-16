@@ -94,7 +94,7 @@
   function serialize() {
     const s = App.state;
     return JSON.stringify({ app: 'PlotLab', version: 2, name: s.name, books: s.books, graphs: s.graphs, wins: s.wins,
-                            active: s.active, lastBook: s.lastBook, zTop: s.zTop, log: s.log || [] });
+                            active: s.active, lastBook: s.lastBook, zTop: s.zTop, log: s.log || [], notes: s.notes || [], scripts: s.scripts || [] });
   }
 
   /** Accepts v2 projects and v1 (single worksheet + graph) projects. */
@@ -104,7 +104,7 @@
     const p = App.emptyProject();
     if (o.version === 2) {
       Object.assign(p, { name: o.name || 'UNTITLED', books: o.books || [], graphs: o.graphs || [], wins: o.wins || {},
-                         active: o.active, lastBook: o.lastBook, zTop: o.zTop || 10, log: o.log || [] });
+                         active: o.active, lastBook: o.lastBook, zTop: o.zTop || 10, log: o.log || [], notes: o.notes || [], scripts: o.scripts || [] });
     } else {
       const b = { id: App.newId('b'), kind: 'book', name: 'Book1', sheet: 'Sheet1', columns: o.columns };
       const g = { id: App.newId('g'), kind: 'graph', name: 'Graph1', series: o.series || [], g: Object.assign(App.defaultGraph(), o.graph || {}) };
