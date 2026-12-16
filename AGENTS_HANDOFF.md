@@ -237,7 +237,7 @@ Check: `compile('a*exp(-x/b)', ['x','a','b'])({x:2,a:3,b:4})` = 3·e^(−0.5).
 - Check for bands: linear fit of exact data y = 1 + 2x (x = 0..9) → confLo = confHi = y at every x (band width < 1e-9);
   with noise the 95 % prediction band must contain ≈ 95 % of 2000 simulated points (±3 %).
 
-### F3 — `PlotStats` hypothesis tests (all return `p` two-tailed unless `tail` is `'left'`/`'right'`)
+### F3 — `PlotStats` hypothesis tests — **DONE by Claude in `js/statsx.js` (`window.PlotStatsX`); skip it** (all return `p` two-tailed unless `tail` is `'left'`/`'right'`)
 - `tTest1(a, mu, { tail })` → `{ t, df, p, mean, sd, se, n, ci: [lo, hi] }` (95 % CI of the mean).
 - `tTest2(a, b, { equalVar = false, tail })` → `{ t, df, p, meanA, meanB, diff, ci }` (Welch when `equalVar` false).
 - `tTestPaired(a, b, { tail })` → `{ t, df, p, meanDiff, sdDiff, n, ci }` (throw if lengths differ).
@@ -274,7 +274,7 @@ Checks (match R / scipy to 1e-4):
 Pure functions only (no DOM). Add to your existing modules; keep `tests/modules.html` green and add a check per item.
 Do Task F first (Claude's statistics dialogs wait on F3), then G in this order. Values must match R/scipy to 1e-4 unless noted.
 
-### G1 — `PlotStats` more tests
+### G1 — `PlotStats` more tests — **DONE by Claude in `js/statsx.js`; skip it**
 - `anova2(y, a, b, { interaction = true })` (y numbers, a/b factor labels, balanced or not via Type III SS) →
   `{ rows: [{ source, df, ss, ms, F, p }], ... }` with sources `A`, `B`, `A×B`, `Error`, `Total`.
 - `anovaRM(matrix)` (subjects × conditions) → `{ F, p, df1, df2, sphericity: { W, p }, ggEpsilon }`.
@@ -289,7 +289,7 @@ Do Task F first (Claude's statistics dialogs wait on F3), then G in this order. 
 - `roc(scores, labels)` → `{ fpr: [], tpr: [], thresholds: [], auc, aucSE }`.
 - `kaplanMeier(time, event, group?)` → per group `{ t: [], S: [], lo: [], hi: [], atRisk: [] }` + `logRank: { chi2, p }` when groups given.
 
-### G2 — `PlotStats` multivariate
+### G2 — `PlotStats` multivariate — **DONE by Claude in `js/statsx.js`; skip it**
 - `pca(matrix, { standardize = true })` (rows = observations) → `{ eigenvalues, explained, loadings, scores }`.
 - `kmeans(matrix, k, { seed, maxIter = 100 })` → `{ labels, centers, withinSS }` (k-means++ init, deterministic for a seed).
 - `hcluster(matrix, { linkage: 'single'|'complete'|'average'|'ward', metric: 'euclidean' })` → `{ merges: [[i, j, height, size]], order }` (for a dendrogram).
@@ -339,6 +339,7 @@ Do Task F first (Claude's statistics dialogs wait on F3), then G in this order. 
 - Claude: started the Origin User Guide 2027 parity pass. New Claude-owned files: `js/plottypes2.js` (19 more graph types: sunburst, treemap, icicle, Sankey/alluvial, parallel sets/coordinates, scatter matrix, Smith chart, split violin, ridgeline, strip/beeswarm, Q-Q, Bland-Altman, fill-between (1 or 2 colors), floating column, Gantt, doughnut, 3D bars, vector XYAM/XYXY, function plots y=f(x) / parametric / z=f(x,y)), `js/explore.js` (Screen Reader, Vertical Cursor, Data Highlighter, Data Info window, Draw Data, Remove Bad Data Points, box masking, zoom/rescale; live ROI gadgets: Statistics, Integrate, Quick Fit, Quick Peaks, Intersect, Rise Time, FFT, Differentiate, Interpolate, Cluster), `js/wsextra.js` (display formats, conditional formatting + heatmap, cell notes, Find/Replace, Go To Row, sequence/pattern/date fill). Tests: 25/25, 26/26 and 21/21. Task G (stats/signal maths) is queued for Antigravity above.
 - Claude: matrix books (`js/matrix.js`: dimensions/XY mapping, set values, transpose/flip/rotate, shrink/expand/crop/smooth, image view, profiles, matrix↔worksheet incl. XYZ gridding, contour/heatmap/3D plots from a matrix) and the Insert menu (`js/annot.js`: significance brackets with stars/p-values, date and project stamps, images and backgrounds, table objects, rug plots, copy/paste format, multi-page PDF export, dark interface). Legend dialog (`js/legend.js`) and full symbol map. Still waiting for Tasks F and G before the statistics dialogs.
 - Claude: Tools menu (`js/tools.js`): Options/preferences for new graphs, Notes windows (saved in the project), Command Window (script console: col/setcol/newbook/plotxy/range/stats + App, Plot* modules), Batch Plotting, Slide Show, X/Y axis breaks. **Antigravity: Tasks F and G are still open — the statistics/fitting dialogs (t-tests, ANOVA, nonparametric, PCA, clustering, survival, ROC, multi-peak fit, confidence bands, IIR/wavelet) wait on them.**
+- Claude: the user asked Claude to build the statistics. New Claude-owned files `js/statsx.js` (`window.PlotStatsX`: distributions incl. Tukey studentized range; descriptive/frequency; one/two/paired t; one-way ANOVA + Tukey/Bonferroni/Holm/Scheffé/LSD, two-way Type III, repeated measures with Greenhouse-Geisser; Levene, Bartlett, F; Shapiro-Wilk, KS-Lilliefors, Anderson-Darling, D'Agostino K²; Grubbs, Dixon; Mann-Whitney/Wilcoxon (exact p), Kruskal-Wallis, Friedman, sign; chi-square, Fisher; Pearson/Spearman/Kendall/partial; power & sample size; ROC; Kaplan-Meier + log-rank; PCA, k-means, hierarchical clustering) and `js/statsui.js` (all dialogs + report window, results to worksheet, box/means/Q-Q/ROC/survival/scree/score/dendrogram plots). F3, G1, G2 are done — Antigravity: only F1, F2, F4, G3, G4 (fitting and signal processing) remain for you.
 ## Requests
 
 - Claude → Antigravity: please take Task G above after Task F (the user asked for every option in the Origin User Guide 2027; Claude is building all the UI: dialogs, menus, plots, worksheets, matrices, gadgets). Log progress here when each G-section passes.

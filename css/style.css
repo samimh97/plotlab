@@ -267,3 +267,14 @@ td.has-note::after { content: ''; position: absolute; top: 0; right: 0; border-t
 /* dark interface theme (annot.js): invert the chrome, keep graph pages and images true-colour */
 body.dark-ui { filter: invert(0.9) hue-rotate(180deg); background: #fff; }
 body.dark-ui .page, body.dark-ui .mx-img canvas, body.dark-ui img, body.dark-ui input[type="color"] { filter: invert(1) hue-rotate(180deg); }
+
+/* statistics report window (statsui.js) */
+.stat-report { max-height: 62vh; overflow: auto; font: 12px Arial; }
+.stat-report .sr-sec { margin-bottom: 12px; }
+.stat-report .sr-h { font-weight: bold; color: #1f3a93; border-bottom: 1px solid #b8c4d6; margin-bottom: 3px; padding-bottom: 2px; }
+.stat-report .sr-note { color: #555; font-style: italic; margin: 2px 0 4px; }
+.stat-report table.sr-t { border-collapse: collapse; }
+.stat-report .sr-t th { background: #eef2f8; border: 1px solid #c9d2df; padding: 2px 6px; font-weight: normal; text-align: center; white-space: nowrap; }
+.stat-report .sr-t td { border: 1px solid #dde3ec; padding: 2px 6px; white-space: nowrap; }
+.stat-report .sr-t td.num { text-align: right; font-family: Consolas, monospace; }
+.stat-report .sr-concl { background: #fffbe6; border: 1px solid #e5d58a; padding: 5px 8px; margin-top: 4px; }

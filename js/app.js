@@ -419,7 +419,7 @@
         { label: 'Statistics on Rows', cmd: () => App.WS.rowStats(), disabled: () => !App.activeBook() },
         { label: 'Correlation Coefficient', cmd: () => { const b = curBook(); const s = App.grids[b.id] && App.grids[b.id].selection(); App.correlationDialog(b, s && !s.single ? s.cols : null); } },
         { label: 'Histogram (plot)', icon: 'histogram', cmd: () => App.plot('histogram', 'new') }] }
-    ] };
+    ].concat(App.statsMenuItems ? App.statsMenuItems() : []) };
     const win = { label: 'Window', items: () => [
       { label: 'Cascade', cmd: App.Win.cascade }, { label: 'Tile Horizontally', cmd: () => App.Win.tile('h') }, { label: 'Tile Vertically', cmd: () => App.Win.tile('v') }, '-',
       ...App.items().map((it, i) => ({ label: `${i + 1} ${it.name}${App.Win.isOpen(it.id) ? '' : ' (hidden)'}`, checked: () => App.state.active === it.id, cmd: () => App.Win.open(it.id) }))
